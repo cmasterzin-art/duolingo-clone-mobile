@@ -9,11 +9,14 @@ local.properties
 *.db
 *.db-*
 *.sqlite*
+*.lingo
 *.hprof
 *.log
 *.iml
 .env*
 captures/
 screenshots/
+/docs/evidencias/
+/tools/speech/audio_manifest.json
 .externalNativeBuild/
 .kotlin/

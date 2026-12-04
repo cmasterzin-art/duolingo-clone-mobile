@@ -10,6 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import br.app.lingo.core.LingoCard
+import br.app.lingo.core.LingoFeedbackBanner
+import br.app.lingo.core.LingoSectionHeader
+import br.app.lingo.core.LingoTokens
+import br.app.lingo.core.LingoTone
 import br.app.lingo.domain.nutrition.*
 import java.time.LocalDate
 import java.util.UUID
@@ -23,6 +28,7 @@ internal fun WeightInput(value: String, onValueChange: (String) -> Unit, label: 
 @Composable
 internal fun MealDetails(meal: Meal, onBack: () -> Unit, choose: Boolean = false, onUse: () -> Unit) {
     var detail by remember { mutableStateOf<Food?>(null) }
+    var showAllExtended by remember { mutableStateOf(false) }
     detail?.let { FoodInfoDialog(it, { detail = null }) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -46,6 +52,7 @@ internal fun MealDetails(meal: Meal, onBack: () -> Unit, choose: Boolean = false
             Text("Composição da receita", style = MaterialTheme.typography.titleMedium)
             Text(summaryLine(Nutrition.totals(meal.ingredients)))
             AvailableCarbs(meal.ingredients)
+            ExtendedNutrientsPreview(meal.ingredients, showAllExtended) { showAllExtended = !showAllExtended }
             Button(onClick = onUse) { Text(if (choose) "Planejar esta refeição" else "Editar esta ficha") }
         }
     }
@@ -59,17 +66,41 @@ internal fun AvailableCarbs(ingredients: List<Ingredient>) {
     }
 }
 
+@Composable
+internal fun ExtendedNutrientsPreview(
+    ingredients: List<Ingredient>,
+    showAll: Boolean,
+    onToggleAll: () -> Unit
+) {
+    val totals = remember(ingredients) { Nutrition.extendedTotals(ingredients) }
+    val shown = if (showAll) ExtendedNutrient.entries else ExtendedNutrient.highPriority
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Nutrientes estendidos", style = MaterialTheme.typography.titleSmall)
+        shown.forEach { nutrient ->
+            Text(
+                "${nutrient.labelPt}: ${Nutrition.formatExtended(totals.getValue(nutrient), nutrient)}",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        TextButton(onClick = onToggleAll) {
+            Text(if (showAll) "Ocultar complementares" else "Ver minerais e vitaminas")
+        }
+    }
+}
+
 private data class EditLine(val key: String, val food: Food, val mass: String)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, date: LocalDate,
-    onBack: () -> Unit, onSave: (Meal) -> Unit) {
+    onBack: () -> Unit, onSave: (Meal) -> Unit, options: List<Meal> = Catalog.options(initial.category),
+    personalMeasures: PersonalMeasureStore? = null) {
     var base by remember(initial) { mutableStateOf(initial) }
     var variantPicker by remember { mutableStateOf(false) }
     if (variantPicker) {
         AlertDialog(onDismissRequest = { variantPicker = false }, title = { Text("Refeição desta categoria") },
             text = {
-                LazyColumn(Modifier.heightIn(max = 380.dp)) { items(Catalog.options(base.category), key = { it.id }) { m ->
+                LazyColumn(Modifier.heightIn(max = 380.dp)) { items(options, key = { it.id }) { m ->
                     TextButton(onClick = { base = m; variantPicker = false }) { Text(m.name) }
                 } }
             }, confirmButton = { TextButton(onClick = { variantPicker = false }) { Text("Voltar") } })
@@ -85,6 +116,56 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
         var detail by remember { mutableStateOf<Food?>(null) }
         var measure by remember { mutableStateOf<String?>(null) }
         var validation by remember { mutableStateOf<String?>(null) }
+        var showTapioca by remember { mutableStateOf(false) }
+        var showCoagem by remember { mutableStateOf(false) }
+        var showAllExtended by remember { mutableStateOf(false) }
+        val tapiocaIndex = lines.indexOfFirst { it.food.id == "TAPIOCA" }
+        val juiceId = base.drinkId ?: base.id
+        val technique = juiceTechnique(juiceId)
+        val drink = Catalog.options("drink").firstOrNull { it.id == juiceId }
+        val extractable = technique != null && drink != null &&
+            lines.takeLast(drink.ingredients.size).map { it.food.id } == drink.ingredients.map { it.food.id }
+
+        fun applyPreparation(indices: Set<Int>, replacements: List<Ingredient>, readyMass: Double) {
+            val currentYield = validMass(yield)
+            if (currentYield == null || lines.any { number(it.mass) == null }) {
+                validation = "Confira os pesos atuais antes de ajustar o preparo."
+                return
+            }
+            val current = base.copy(yieldGrams = currentYield,
+                ingredients = lines.map { Ingredient(it.food, checkNotNull(number(it.mass))) })
+            val adjusted = try {
+                replacePreparation(current, indices, replacements, readyMass)
+            } catch (_: IllegalArgumentException) {
+                validation = "Confira as massas e o rendimento informado."
+                return
+            }
+            lines.clear()
+            lines.addAll(adjusted.ingredients.map {
+                EditLine(UUID.randomUUID().toString(), it.food, decimalInput(it.grams))
+            })
+            yield = decimalInput(adjusted.yieldGrams)
+            validation = null
+        }
+        if (showTapioca && tapiocaIndex >= 0) {
+            TapiocaPreparationDialog(foods, { showTapioca = false }) { raw, readyMass ->
+                applyPreparation(setOf(tapiocaIndex), listOf(raw), readyMass)
+                showTapioca = false
+            }
+        }
+        if (showCoagem && extractable) {
+            JuicePreparationDialog(technique, foods, { showCoagem = false }) { liquid, readyMass, mixed ->
+                val beverageIndices = (lines.size - drink.ingredients.size until lines.size).toSet()
+                val laterAdditions = if (mixed) emptyList() else beverageIndices.mapNotNull { index ->
+                    val row = lines[index]
+                    val mass = number(row.mass)
+                    if (row.food.id == technique.sourceFruitId || mass == null || mass <= 0) null
+                    else Ingredient(row.food, mass)
+                }
+                applyPreparation(beverageIndices, listOf(liquid) + laterAdditions, readyMass)
+                showCoagem = false
+            }
+        }
         fun update(k: String, transform: (EditLine) -> EditLine) {
             val idx = lines.indexOfFirst { it.key == k }
             if (idx >= 0) lines[idx] = transform(lines[idx])
@@ -92,7 +173,11 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
         detail?.let { FoodInfoDialog(it, { detail = null }) }
         measure?.let { k ->
             val item = lines.firstOrNull { it.key == k }
-            if (item != null) MeasureDialog(item.food.name, { measure = null }) { grams ->
+            if (item != null) MeasureDialog(
+                food = item.food,
+                personalMeasures = personalMeasures?.forFood(item.food.id).orEmpty(),
+                onBack = { measure = null }
+            ) { grams ->
                 update(k) { it.copy(mass = decimalInput(grams)) }; measure = null
             }
         }
@@ -116,22 +201,33 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
                 null
             }
         } else null
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(LingoTokens.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.md)
+        ) {
+            item(key = "header") {
                 PageHeader(if (isRecord) "Confirmar o consumo" else "Editar planejamento", onBack)
-                Text("${date.format(dateFormat)} · ${categoryNames.getValue(base.category)}",
-                    style = MaterialTheme.typography.labelLarge)
-                Text(base.name, style = MaterialTheme.typography.titleLarge)
-                if (isRecord) TextButton(onClick = { variantPicker = true }) { Text("Consumiu outra refeição? Escolher") }
-                if (base.note.isNotBlank()) Text(base.note, style = MaterialTheme.typography.bodySmall)
-                Text("Ingredientes da receita", style = MaterialTheme.typography.titleMedium)
+                LingoCard(containerColor = LingoTokens.colors.surfaceCard) {
+                    LingoSectionHeader(
+                        title = base.name,
+                        subtitle = "${date.format(dateFormat)} · ${categoryNames.getValue(base.category)}",
+                        trailing = { NutritionMark(mealSymbol(base.category)) }
+                    )
+                    if (isRecord) TextButton(onClick = { variantPicker = true }) { Text("Consumiu outra refeição? Escolher") }
+                    if (base.note.isNotBlank()) Text(base.note, style = MaterialTheme.typography.bodySmall)
+                    if (tapiocaIndex >= 0) TextButton(onClick = { showTapioca = true }) { Text("Calcular tapioca pela goma") }
+                    if (extractable) TextButton(onClick = { showCoagem = true }) { Text("Ajustar suco coado") }
+                }
+            }
+            item(key = "ingredients-heading") {
+                LingoSectionHeader(title = "Ingredientes da receita")
             }
             itemsIndexed(lines, key = { _, item -> item.key }) { _, line ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     Text(line.food.name, style = MaterialTheme.typography.titleSmall)
                     WeightInput(line.mass, { s -> update(line.key) { it.copy(mass = s) } }, "Peso comestível (g)")
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         var menu by remember { mutableStateOf(false) }
                         TextButton(onClick = { picker = line.key }) { Text("Substituir") }
                         TextButton(onClick = { lines.removeAll { it.key == line.key } }) { Text("Remover") }
@@ -143,7 +239,6 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
                             }
                         }
                     }
-                    HorizontalDivider()
                 }
             }
             item {
@@ -152,23 +247,33 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
                     Text("Se coar a fruta e descartar polpa, substitua-a pela opção de suco coado ou por um rótulo compatível.",
                         style = MaterialTheme.typography.bodySmall)
             }
-            item {
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Preparo efetivo") })
-                WeightInput(yield, { yield = it }, "Rendimento total pronto (g)")
-                WeightInput(serving, { serving = it }, "Porção ${if (isRecord) "consumida" else "planejada"} (g)")
-                Text("Deixe a porção em branco para usar a receita inteira.", style = MaterialTheme.typography.bodySmall)
+            item(key = "serving") {
+                LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                    LingoSectionHeader(title = "Preparo e porção")
+                    OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Preparo efetivo") })
+                    WeightInput(yield, { yield = it }, "Rendimento total pronto (g)")
+                    WeightInput(serving, { serving = it }, "Porção ${if (isRecord) "consumida" else "planejada"} (g)")
+                    Text("Deixe a porção em branco para usar a receita inteira.", style = MaterialTheme.typography.bodySmall)
+                }
             }
-            item {
-                Text("Composição da porção", style = MaterialTheme.typography.titleMedium)
-                if (draft != null) {
-                    Text(summaryLine(Nutrition.totals(draft.ingredients)))
-                    AvailableCarbs(draft.ingredients)
-                } else Text("Preencha os pesos para calcular.")
-                validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Button(onClick = {
-                    if (draft == null) validation = "Informe pesos válidos, rendimento positivo e pelo menos um ingrediente."
-                    else onSave(draft)
-                }) { Text(if (isRecord) "Salvar consumo" else "Salvar planejamento") }
+            item(key = "preview") {
+                LingoCard(containerColor = LingoTokens.colors.successContainer, contentColor = LingoTokens.colors.onSuccessContainer) {
+                    LingoSectionHeader(title = "Composição da porção")
+                    if (draft != null) {
+                        Text(summaryLine(Nutrition.totals(draft.ingredients)))
+                        AvailableCarbs(draft.ingredients)
+                        ExtendedNutrientsPreview(draft.ingredients, showAllExtended) { showAllExtended = !showAllExtended }
+                    } else Text("Preencha os pesos para calcular.")
+                    validation?.let { LingoFeedbackBanner(message = it, tone = LingoTone.Error) }
+                    NutritionAction(
+                        label = if (isRecord) "Salvar consumo" else "Salvar planejamento",
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            if (draft == null) validation = "Informe pesos válidos, rendimento positivo e pelo menos um ingrediente."
+                            else onSave(draft)
+                        }
+                    )
+                }
             }
         }
     }
@@ -180,7 +285,7 @@ private fun decimalInput(n: Double): String =
 @Composable
 private fun FoodPicker(foods: List<Food>, onBack: () -> Unit, select: (Food) -> Unit) {
     var query by remember { mutableStateOf("") }
-    val matches = foods.filter { it.name.contains(query, true) || it.synonyms.any { s -> s.contains(query, true) } }
+    val matches = remember(foods, query) { QuickPortionStore.searchFoods(foods, query) }
     AlertDialog(onDismissRequest = onBack, title = { Text("Selecionar ingrediente") }, text = {
         Column {
             OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Buscar alimento") })
@@ -195,20 +300,54 @@ private fun FoodPicker(foods: List<Food>, onBack: () -> Unit, select: (Food) -> 
 }
 
 @Composable
-private fun MeasureDialog(food: String, onBack: () -> Unit, accept: (Double) -> Unit) {
-    var quantity by remember { mutableStateOf("") }
+internal fun MeasureDialog(
+    food: Food,
+    personalMeasures: List<PersonalMeasure> = emptyList(),
+    onBack: () -> Unit,
+    accept: (Double) -> Unit
+) {
+    val official = remember(food.id) { HouseholdMeasures.forFood(food.id) }
+    var quantity by remember { mutableStateOf("1") }
     var unit by remember { mutableStateOf("") }
     var equivalence by remember { mutableStateOf("") }
+    var citation by remember { mutableStateOf<String?>(null) }
     val converted = if (unit.isNotBlank() && validMass(quantity) != null) runCatching {
         Nutrition.convert(validMass(quantity)!!, unit, validMass(equivalence))
     }.getOrNull() else null
-    AlertDialog(onDismissRequest = onBack, title = { Text("Medida de $food") }, text = {
-        Column {
-            OutlinedTextField(unit, { unit = it }, label = { Text("Unidade (g, kg, colher…)") }, singleLine = true)
-            WeightInput(quantity, { quantity = it }, "Quantidade de medidas")
-            if (unit.trim().lowercase() !in setOf("g", "mg", "kg"))
-                WeightInput(equivalence, { equivalence = it }, "Gramas por medida deste alimento")
-            converted?.let { Text("Peso da porção: ${grams(it)} g") }
+    AlertDialog(onDismissRequest = onBack, title = { Text("Medida de ${food.name}") }, text = {
+        LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (official.isNotEmpty()) {
+                item { Text("Medidas oficiais (IBGE POF / fonte)", style = MaterialTheme.typography.labelLarge) }
+                items(official, key = { it.unitLabel + it.utensil }) { item ->
+                    TextButton(onClick = {
+                        unit = item.unitLabel
+                        equivalence = decimalInput(item.gramsPerUnit)
+                        citation = item.sourceCitation
+                    }) {
+                        Text("${item.utensil} · ${grams(item.gramsPerUnit)} g")
+                    }
+                }
+            }
+            if (personalMeasures.isNotEmpty()) {
+                item { Text("Minhas medidas calibradas", style = MaterialTheme.typography.labelLarge) }
+                items(personalMeasures, key = { it.id }) { item ->
+                    TextButton(onClick = {
+                        unit = item.unit
+                        equivalence = decimalInput(item.gramsPerUnit)
+                        citation = "Calibração pessoal: ${item.label}"
+                    }) {
+                        Text("${item.label} (${item.unit}) · ${grams(item.gramsPerUnit)} g")
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(unit, { unit = it; citation = null }, label = { Text("Unidade (g, kg, colher…)") }, singleLine = true)
+                WeightInput(quantity, { quantity = it }, "Quantidade de medidas")
+                if (unit.trim().lowercase() !in setOf("g", "mg", "kg"))
+                    WeightInput(equivalence, { equivalence = it }, "Gramas por medida deste alimento")
+                citation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                converted?.let { Text("Peso da porção: ${grams(it)} g", style = MaterialTheme.typography.labelLarge) }
+            }
         }
     }, confirmButton = { TextButton(onClick = { converted?.let(accept) }, enabled = converted != null) { Text("Aplicar") } },
         dismissButton = { TextButton(onClick = onBack) { Text("Voltar") } })

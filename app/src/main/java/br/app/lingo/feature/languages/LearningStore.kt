@@ -2,6 +2,7 @@ package br.app.lingo.feature.languages
 
 import android.database.sqlite.SQLiteDatabase
 import br.app.lingo.domain.learning.*
+import br.app.lingo.feature.memory.recordMemoryExercise
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -32,6 +33,23 @@ data class StudySession(val course: String, val mode: String, val lessonId: Stri
     val finished get() = position >= ids.size
 }
 
+data class DiagnosticResult(
+    val course: String,
+    val suggestedUnit: String,
+    val score: Int,
+    val total: Int,
+    val completedAt: Long
+)
+
+data class ImmersionProgressRow(
+    val itemId: String,
+    val course: String,
+    val kind: String,
+    val completedCount: Int,
+    val bestScore: Int?,
+    val lastStamp: Long
+)
+
 class LearningStore(private val db: SQLiteDatabase) {
     private fun <T> transaction(block: () -> T): T {
         db.beginTransaction()
@@ -45,6 +63,9 @@ class LearningStore(private val db: SQLiteDatabase) {
     private fun count(sql: String, arg: String): Int = db.rawQuery(sql, arrayOf(arg)).use {
         if (it.moveToFirst()) it.getInt(0) else 0
     }
+    private fun hasTable(name: String): Boolean = db.rawQuery(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(name)
+    ).use { it.moveToFirst() }
     private fun localDay(stamp: Long) = Instant.ofEpochMilli(stamp).atZone(ZoneId.systemDefault()).toLocalDate().toString()
     private fun validateCourse(courseId: String) = require(courseNames.containsKey(courseId))
 
@@ -65,6 +86,7 @@ class LearningStore(private val db: SQLiteDatabase) {
         if (correct) db.execSQL("DELETE FROM learn_review WHERE exercise=?", arrayOf(exerciseId))
         else db.execSQL("INSERT OR REPLACE INTO learn_review(course,exercise,stamp) VALUES(?,?,?)",
             arrayOf(course, exerciseId, now))
+        recordMemoryExercise(db, exerciseId, correct, now)
     }
 
     fun recordAttempt(exerciseId: String, correct: Boolean, now: Long = System.currentTimeMillis()) =
@@ -122,11 +144,50 @@ class LearningStore(private val db: SQLiteDatabase) {
             "lesson" -> requireNotNull(lessonsById[lessonId]).also { require(it.courseId == course) }.exercises.map { it.id }
             "review" -> reviewIds(course)
             "practice" -> learningLessons.filter { it.courseId == course }.flatMap { it.exercises }.shuffled().take(6).map { it.id }
+            "mixed", "unit" -> cumulative(course, if (mode == "unit") requireNotNull(lessonId) else null)
+            "concept" -> conceptExercises(course, requireNotNull(lessonId))
             else -> error("Modo de estudo desconhecido")
         }
         if (ids.isEmpty()) return
         db.execSQL("""INSERT OR REPLACE INTO learn_session(course,mode,lesson,sequence,position,feedback,hits,token)
-            VALUES(?,?,?,?,0,NULL,0,?)""", arrayOf(course,mode,lessonId,ids.joinToString("|"),java.util.UUID.randomUUID().toString()))
+            VALUES(?,?,?,?,0,NULL,0,?)""", arrayOf(course, mode, lessonId.takeIf { mode == "lesson" }, ids.joinToString("|"), java.util.UUID.randomUUID().toString()))
+    }
+
+    fun startConceptReview(course: String, conceptId: String) = start(course, "concept", conceptId)
+
+    private fun conceptExercises(course: String, conceptId: String): List<String> {
+        val courseLessons = learningLessons.filter { it.courseId == course }
+        val direct = courseLessons.flatMap { it.exercises }
+            .filter { it.resolvedConceptId == conceptId }
+            .map { it.id }
+        if (direct.isNotEmpty()) return direct.shuffled().take(8)
+
+        val grammarUnit = grammarNotes.firstOrNull { it.courseId == course && it.id == conceptId }?.unit
+        val byUnit = if (grammarUnit != null) {
+            courseLessons.filter { it.unit == grammarUnit }.flatMap { it.exercises }.map { it.id }
+        } else {
+            courseLessons.filter { it.id == conceptId || it.unit == conceptId || conceptId.startsWith("${it.id}-") }
+                .flatMap { it.exercises }.map { it.id }
+        }
+        if (byUnit.isNotEmpty()) return byUnit.shuffled().take(8)
+
+        val reviews = reviewIds(course)
+        if (reviews.isNotEmpty()) return reviews.take(8)
+        return courseLessons.flatMap { it.exercises }.shuffled().take(8).map { it.id }
+    }
+
+    private fun cumulative(course: String, throughUnit: String?): List<String> {
+        val lessons = learningLessons.filter { it.courseId == course }
+        val eligible = if (throughUnit == null) lessons else {
+            val last = lessons.indexOfLast { it.unit == throughUnit }
+            require(last >= 0)
+            lessons.take(last + 1)
+        }
+        val finalUnit = eligible.last().unit
+        val fromUnit = eligible.filter { it.unit == finalUnit }.flatMap { it.exercises }.map { it.id }.shuffled()
+        val pool = eligible.flatMap { it.exercises }.map { it.id }
+        val mistakes = reviewIds(course).filter(pool.toHashSet()::contains).take(4)
+        return (mistakes + fromUnit.take(4) + pool.shuffled()).distinct().take(12)
     }
 
     // Repeated taps and stale UI events cannot grade or finish the next exercise.
@@ -139,12 +200,181 @@ class LearningStore(private val db: SQLiteDatabase) {
         }
     }
 
+    fun gradeWithResult(expected: StudySession, result: GradeResult, now: Long = System.currentTimeMillis()) = transaction {
+        val current = session(expected.course)
+        if (current == expected && current.feedback == null && !current.finished) {
+            val exerciseId = current.ids[current.position]
+            insertAttempt(exerciseId, result.accepted, now)
+            if (!result.accepted && result.errorCategory != null && hasTable("learn_error_log")) {
+                insertErrorLog(current.course, exerciseId, result.errorCategory, result.conceptId, now)
+            }
+            db.execSQL("UPDATE learn_session SET feedback=?,hits=hits+? WHERE course=?",
+                arrayOf(if (result.accepted) 1 else 0, if (result.accepted) 1 else 0, current.course))
+        }
+    }
+
     fun advance(expected: StudySession, now: Long = System.currentTimeMillis()) = transaction {
         val current = session(expected.course)
         if (current == expected && current.feedback != null && !current.finished) {
             val next = current.position + 1
             db.execSQL("UPDATE learn_session SET position=?,feedback=NULL WHERE course=?",arrayOf(next,current.course))
             if (next == current.ids.size && current.mode == "lesson") finishLesson(requireNotNull(current.lessonId),now)
+        }
+    }
+
+    private fun insertErrorLog(
+        course: String,
+        exerciseId: String,
+        category: ErrorCategory,
+        conceptId: String?,
+        now: Long
+    ) {
+        validateCourse(course)
+        require(exerciseId in exercisesById && exerciseId.startsWith("$course-"))
+        if (!hasTable("learn_error_log")) return
+        val concept = conceptId?.takeIf { it.isNotBlank() }
+        db.execSQL(
+            "INSERT INTO learn_error_log(course,exercise,category,concept_id,stamp) VALUES(?,?,?,?,?)",
+            arrayOf(course, exerciseId, category.name, concept, now)
+        )
+    }
+
+    fun recordErrorLog(
+        course: String,
+        exerciseId: String,
+        category: ErrorCategory,
+        conceptId: String? = null,
+        now: Long = System.currentTimeMillis()
+    ) = transaction {
+        insertErrorLog(course, exerciseId, category, conceptId, now)
+    }
+
+    fun errorSummary(course: String): Map<ErrorCategory, Int> {
+        validateCourse(course)
+        if (!hasTable("learn_error_log")) return emptyMap()
+        return db.rawQuery(
+            "SELECT category, COUNT(*) FROM learn_error_log WHERE course=? GROUP BY category",
+            arrayOf(course)
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    val raw = cursor.getString(0)
+                    val category = ErrorCategory.entries.firstOrNull { it.name == raw }
+                    if (category != null) put(category, cursor.getInt(1))
+                }
+            }
+        }
+    }
+
+    fun weakConcepts(course: String, limit: Int = 10): List<String> {
+        validateCourse(course)
+        if (!hasTable("learn_error_log")) return emptyList()
+        val cap = limit.coerceIn(1, 100)
+        return db.rawQuery(
+            """SELECT concept_id, COUNT(*) AS cnt, MAX(stamp) AS latest
+               FROM learn_error_log
+               WHERE course=? AND concept_id IS NOT NULL AND concept_id <> ''
+               GROUP BY concept_id
+               ORDER BY cnt DESC, latest DESC
+               LIMIT ?""",
+            arrayOf(course, cap.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+    }
+
+    fun saveDiagnostic(
+        course: String,
+        suggestedUnit: String,
+        score: Int,
+        total: Int,
+        now: Long = System.currentTimeMillis()
+    ) = transaction {
+        validateCourse(course)
+        require(suggestedUnit.isNotBlank() && total > 0 && score in 0..total)
+        if (!hasTable("learn_diagnostic")) return@transaction
+        db.execSQL(
+            """INSERT OR REPLACE INTO learn_diagnostic(course,suggested_unit,score,total,completed_at)
+               VALUES(?,?,?,?,?)""",
+            arrayOf(course, suggestedUnit, score, total, now)
+        )
+    }
+
+    fun saveDiagnostic(assessment: DiagnosticAssessment, now: Long = System.currentTimeMillis()) =
+        saveDiagnostic(assessment.courseId, assessment.suggestedUnit, assessment.score, assessment.total, now)
+
+    fun getDiagnostic(course: String): DiagnosticResult? {
+        validateCourse(course)
+        if (!hasTable("learn_diagnostic")) return null
+        return db.rawQuery(
+            "SELECT suggested_unit,score,total,completed_at FROM learn_diagnostic WHERE course=?",
+            arrayOf(course)
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else DiagnosticResult(
+                course = course,
+                suggestedUnit = cursor.getString(0),
+                score = cursor.getInt(1),
+                total = cursor.getInt(2),
+                completedAt = cursor.getLong(3)
+            )
+        }
+    }
+
+    fun diagnostic(course: String): DiagnosticResult? = getDiagnostic(course)
+
+    fun recordImmersion(
+        itemId: String,
+        course: String,
+        kind: String,
+        score: Int? = null,
+        now: Long = System.currentTimeMillis()
+    ) = transaction {
+        validateCourse(course)
+        require(itemId.isNotBlank())
+        require(kind in setOf("story", "dialogue", "listening", "speaking", "grammar"))
+        require(score == null || score >= 0)
+        if (!hasTable("immersion_progress")) return@transaction
+        var prevCount = 0
+        var prevBest: Int? = null
+        db.rawQuery(
+            "SELECT completed_count, best_score FROM immersion_progress WHERE item_id=?",
+            arrayOf(itemId)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                prevCount = cursor.getInt(0)
+                prevBest = if (cursor.isNull(1)) null else cursor.getInt(1)
+            }
+        }
+        val nextCount = prevCount + 1
+        val nextBest = listOfNotNull(prevBest, score).maxOrNull()
+        db.execSQL(
+            """INSERT OR REPLACE INTO immersion_progress(item_id,course,kind,completed_count,best_score,last_stamp)
+               VALUES(?,?,?,?,?,?)""",
+            arrayOf(itemId, course, kind, nextCount, nextBest, now)
+        )
+    }
+
+    fun immersionProgress(course: String): Map<String, ImmersionProgressRow> {
+        validateCourse(course)
+        if (!hasTable("immersion_progress")) return emptyMap()
+        return db.rawQuery(
+            "SELECT item_id,kind,completed_count,best_score,last_stamp FROM immersion_progress WHERE course=?",
+            arrayOf(course)
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    val row = ImmersionProgressRow(
+                        itemId = cursor.getString(0),
+                        course = course,
+                        kind = cursor.getString(1),
+                        completedCount = cursor.getInt(2),
+                        bestScore = if (cursor.isNull(3)) null else cursor.getInt(3),
+                        lastStamp = cursor.getLong(4)
+                    )
+                    put(row.itemId, row)
+                }
+            }
         }
     }
 }

@@ -3,13 +3,17 @@ package br.app.lingo.domain.learning
 import java.text.Normalizer
 import java.util.Locale
 
+private val punctuationRegex = Regex("[.!?¿¡,;:«»“”\\\"]")
+private val whitespaceRegex = Regex("[\\s\\p{Z}]+")
+private val wordSplitRegex = Regex("\\s+")
+
 // Accents and apostrophes can distinguish words (e.g. esta/está and well/we'll).
 fun normalizedAnswer(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFC)
     .lowercase(Locale.ROOT)
     .replace('’', '\'')
     .replace('‘', '\'')
-    .replace(Regex("[.!?¿¡,;:«»“”\\\"]"), " ")
-    .replace(Regex("[\\s\\p{Z}]+"), " ")
+    .replace(punctuationRegex, " ")
+    .replace(whitespaceRegex, " ")
     .trim()
 
 fun matchesAnswer(input: String, accepted: List<String>): Boolean {
@@ -17,26 +21,71 @@ fun matchesAnswer(input: String, accepted: List<String>): Boolean {
     return result.isNotBlank() && accepted.any { normalizedAnswer(it) == result }
 }
 
-enum class Kind { CHOICE, TYPE, ORDER, GAP, PAIR, LISTEN }
+enum class Kind {
+    CHOICE, TYPE, ORDER, GAP, PAIR, LISTEN, DICTATION,
+    READING, DIALOGUE_GAP, ERROR_FIX, TRANSFORM, CONTEXT_DICTATION, GUIDED_WRITING, MINIMAL_PAIR, SIMULATION
+}
 
-data class Phrase(val target: String, val portuguese: String, val gap: String,
-    val note: String, val alternativesPt: List<String>, val alternativesTarget: List<String>)
+data class Phrase(
+    val target: String,
+    val portuguese: String,
+    val gap: String,
+    val note: String,
+    val alternativesPt: List<String>,
+    val alternativesTarget: List<String>,
+    val conceptId: String = "",
+    val promptHint: String = ""
+)
 
-data class Exercise(val id: String, val kind: Kind, val phrase: Phrase, val phrases: List<Phrase>) {
+data class Exercise(
+    val id: String,
+    val kind: Kind,
+    val phrase: Phrase,
+    val phrases: List<Phrase>,
+    val conceptId: String = "",
+    val promptHint: String = ""
+) {
+    val resolvedConceptId: String get() = conceptId.ifBlank { phrase.conceptId }
+    val resolvedPromptHint: String get() = promptHint.ifBlank { phrase.promptHint }
     fun words(): List<String> = phrase.target.trim { it in ".,!?¿¡" }
-        .split(Regex("\\s+")).map { it.trim { ch -> ch in ".,!?¿¡" } }
+        .split(wordSplitRegex).map { it.trim { ch -> ch in ".,!?¿¡" } }
     fun cloze(): String = Regex("(?<![\\p{L}])" + Regex.escape(phrase.gap) + "(?![\\p{L}])")
         .replaceFirst(phrase.target, "______")
+    fun gapAlternatives(): List<String> {
+        if (phrase.gap.isBlank() || phrase.alternativesTarget.isEmpty()) return emptyList()
+        val marker = "______"
+        val templated = cloze()
+        val markerIdx = templated.indexOf(marker)
+        if (markerIdx < 0) return emptyList()
+        val prefix = normalizedAnswer(templated.substring(0, markerIdx))
+        val suffix = normalizedAnswer(templated.substring(markerIdx + marker.length))
+        return phrase.alternativesTarget.mapNotNull { alt ->
+            val normAlt = normalizedAnswer(alt)
+            val afterPrefix = if (prefix.isEmpty()) normAlt
+            else if (normAlt.startsWith("$prefix ")) normAlt.removePrefix("$prefix ")
+            else return@mapNotNull null
+            val middle = if (suffix.isEmpty()) afterPrefix
+            else if (afterPrefix.endsWith(" $suffix")) afterPrefix.removeSuffix(" $suffix")
+            else return@mapNotNull null
+            middle.trim().takeIf { it.isNotBlank() && ' ' !in it }
+        }.distinct()
+    }
     fun accepts(answer: String): Boolean = when (kind) {
-        Kind.CHOICE, Kind.LISTEN -> matchesAnswer(answer, listOf(phrase.portuguese) + phrase.alternativesPt)
-        Kind.TYPE, Kind.ORDER -> matchesAnswer(answer, listOf(phrase.target) + phrase.alternativesTarget)
-        Kind.GAP -> matchesAnswer(answer, listOf(phrase.gap))
+        Kind.CHOICE, Kind.LISTEN, Kind.READING ->
+            matchesAnswer(answer, listOf(phrase.portuguese) + phrase.alternativesPt)
+        Kind.GAP, Kind.DIALOGUE_GAP ->
+            if (phrase.gap.isNotBlank()) matchesAnswer(answer, listOf(phrase.gap) + gapAlternatives())
+            else matchesAnswer(answer, listOf(phrase.target) + phrase.alternativesTarget)
         Kind.PAIR -> false // The board checks the identities of every paired phrase.
+        Kind.TYPE, Kind.ORDER, Kind.DICTATION, Kind.ERROR_FIX, Kind.TRANSFORM,
+        Kind.CONTEXT_DICTATION, Kind.GUIDED_WRITING, Kind.MINIMAL_PAIR, Kind.SIMULATION ->
+            matchesAnswer(answer, listOf(phrase.target) + phrase.alternativesTarget)
     }
     fun solution(): String = when (kind) {
-        Kind.GAP -> phrase.gap
-        Kind.CHOICE, Kind.LISTEN -> phrase.portuguese
-        else -> phrase.target
+        Kind.GAP, Kind.DIALOGUE_GAP -> phrase.gap.ifBlank { phrase.target }
+        Kind.CHOICE, Kind.LISTEN, Kind.READING -> phrase.portuguese
+        Kind.TYPE, Kind.ORDER, Kind.DICTATION, Kind.PAIR, Kind.ERROR_FIX, Kind.TRANSFORM,
+        Kind.CONTEXT_DICTATION, Kind.GUIDED_WRITING, Kind.MINIMAL_PAIR, Kind.SIMULATION -> phrase.target
     }
 }
 
@@ -62,7 +111,7 @@ private fun lesson(id: String, unit: String, title: String, goal: String, vararg
     return Lesson(id, id.substringBefore('-'), unit, title, goal, exercises)
 }
 
-val learningLessons: List<Lesson> = listOf(
+private val originalLessons: List<Lesson> = listOf(
     lesson("en-01", "Primeiros encontros", "Cumprimentos", "Reconheça saudações e despedidas.",
         line("Good morning.", "Bom dia.", "morning", "Use good morning ao cumprimentar alguém pela manhã."),
         line("Good evening.", "Boa noite, ao chegar.", "evening", "Ao chegar à noite, use good evening. Na despedida, good night.", "Boa noite.|Boa noite, na chegada."),
@@ -162,5 +211,32 @@ val learningLessons: List<Lesson> = listOf(
         line("El zombi camina despacio.", "O zumbi anda devagar.", "zombi", "Zombi é a grafia usada nesta história.", "O zumbi caminha devagar.")
     )
 )
-val exercisesById = learningLessons.flatMap { it.exercises }.associateBy { it.id }
-val lessonsById = learningLessons.associateBy { it.id }
+private fun learningPhase(lesson: Lesson): Int {
+    val index = lesson.id.substringAfter('-').toInt()
+    return when (lesson.courseId) {
+        "en" -> when (index) {
+            in 1..3 -> 1
+            in 10..18 -> 2
+            in 4..6 -> 3
+            in 19..27 -> 4
+            in 7..9 -> 5
+            in 28..45 -> 6
+            else -> 100 + index
+        }
+        else -> when (index) {
+            in 1..3 -> 1
+            in 8..15 -> 2
+            in 4..7 -> 3
+            in 16..25 -> 4
+            else -> 100 + index
+        }
+    }
+}
+
+val learningLessons: List<Lesson> by lazy {
+    courseNames.keys.flatMap { course ->
+        (originalLessons + expandedLessons).filter { it.courseId == course }.sortedBy(::learningPhase)
+    }
+}
+val exercisesById: Map<String, Exercise> by lazy { learningLessons.flatMap { it.exercises }.associateBy { it.id } }
+val lessonsById: Map<String, Lesson> by lazy { learningLessons.associateBy { it.id } }

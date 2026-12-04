@@ -2,9 +2,9 @@
 
 ## Entrega
 
-Projeto Android nativo em `C:\Users\cmast\Downloads\duolingo-clone-mobile`. O clone de referência `duolingo-clone` continuou limpo no commit `d55da9588f92f08b3c704bd7efbf0bf131c0e5ca`.
+Projeto Android nativo em `duolingo-clone-mobile`. O clone de referência `duolingo-clone` continuou limpo no commit `d55da9588f92f08b3c704bd7efbf0bf131c0e5ca`.
 
-APK debug em `C:\Users\cmast\Downloads\Lingo-Mobile-1.0-debug.apk`. O build também grava `app\build\outputs\apk\debug\app-debug.apk` na pasta do projeto. A cópia entregue em Downloads e na Biblioteca é o arquivo assinado usado no roteiro pela interface. A recompilação após normalizar linhas vazias ao fim dos arquivos gerou o mesmo aplicativo funcional com outro binário no diretório de build. O SHA-256 desse segundo APK é 211888B63B5ED4011DB7422192303B5F427D282022878F5682F16813FA1F7EED. Os testes Gradle também passaram nessa recompilação.
+APK debug em `Lingo-Mobile-1.0-debug.apk`. O build também grava `app\build\outputs\apk\debug\app-debug.apk` na pasta do projeto. A cópia entregue em Downloads e na Biblioteca é o arquivo assinado usado no roteiro pela interface. A recompilação após normalizar linhas vazias ao fim dos arquivos gerou o mesmo aplicativo funcional com outro binário no diretório de build. O SHA-256 desse segundo APK é 211888B63B5ED4011DB7422192303B5F427D282022878F5682F16813FA1F7EED. Os testes Gradle também passaram nessa recompilação.
 
 ```text
 SHA-256 do APK  6D8D9D59DC40F949BABBFD7F5E23E477F1E112739A77F9C0AA91778138514F40

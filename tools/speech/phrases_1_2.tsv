@@ -1,0 +1,1093 @@
+en	Next in line, please. How can I help?	dialogue_scene	dialogue-en-airport-step-1	af_heart
+en	Let me see your boarding pass.	dialogue_scene	dialogue-en-airport-step-2	am_michael
+en	I put you on the 6:15 flight from gate B8.	dialogue_scene	dialogue-en-airport-step-3	af_heart
+en	Good morning, how can I assist you today?	dialogue_scene	dialogue-en-bank-step-1	af_heart
+en	Let me check your statement. Do you have the receipt?	dialogue_scene	dialogue-en-bank-step-2	am_michael
+en	I've opened a dispute for the duplicate charge.	dialogue_scene	dialogue-en-bank-step-3	af_heart
+en	Hey! Fancy running into you here!	dialogue_scene	dialogue-en-cafe-chat-step-1	af_heart
+en	Things are busy! What about you?	dialogue_scene	dialogue-en-cafe-chat-step-2	am_michael
+en	I'm glad to hear that. I have to catch my train now.	dialogue_scene	dialogue-en-cafe-chat-step-3	af_heart
+en	Welcome! Do you have a reservation with us?	dialogue_scene	dialogue-en-car-step-1	af_heart
+en	Great, I just need your driver's license and a card.	dialogue_scene	dialogue-en-car-step-2	am_michael
+en	Yes, basic coverage is included. Here are your keys.	dialogue_scene	dialogue-en-car-step-3	af_heart
+en	Good evening, room 308. Everything okay?	dialogue_scene	dialogue-en-complaint-step-1	af_heart
+en	I'm sorry about that. Maintenance won't be back until tomorrow.	dialogue_scene	dialogue-en-complaint-step-2	am_michael
+en	Certainly! Here is the key to room 512 on the quiet side.	dialogue_scene	dialogue-en-complaint-step-3	af_heart
+en	You are beside a park and need to find the station.	dialogue_scene	dialogue-en-directions-step-1	af_heart
+en	Go straight and turn right after the post office.	dialogue_scene	dialogue-en-directions-step-2	am_michael
+en	You didn't hear the last instruction clearly.	dialogue_scene	dialogue-en-directions-step-3	af_heart
+en	Hello. What brings you in today?	dialogue_scene	dialogue-en-doctor-step-1	af_heart
+en	Do you have any allergies to medication?	dialogue_scene	dialogue-en-doctor-step-2	am_michael
+en	Here is your prescription. Take one tablet twice a day.	dialogue_scene	dialogue-en-doctor-step-3	af_heart
+en	Thanks for joining us. Could you tell me about your background?	dialogue_scene	dialogue-en-interview-step-1	af_heart
+en	What would you say are your main strengths?	dialogue_scene	dialogue-en-interview-step-2	am_michael
+en	Those were all my questions. Do you have any for us?	dialogue_scene	dialogue-en-interview-step-3	af_heart
+en	Hi! Are we still on for tomorrow at ten?	dialogue_scene	dialogue-en-meeting-step-1	af_heart
+en	Sure, how about Thursday at two p.m. instead?	dialogue_scene	dialogue-en-meeting-step-2	am_michael
+en	Perfect, I've updated the calendar invite.	dialogue_scene	dialogue-en-meeting-step-3	af_heart
+en	Hey! You look really happy today. What's up?	dialogue_scene	dialogue-en-news-step-1	af_heart
+en	No way! Congratulations! How did it go?	dialogue_scene	dialogue-en-news-step-2	am_michael
+en	That's awesome! You practiced so hard for it.	dialogue_scene	dialogue-en-news-step-3	af_heart
+en	Do you think everyone should return to the office full time?	dialogue_scene	dialogue-en-opinions-step-1	af_heart
+en	Working together in person helps new people learn faster.	dialogue_scene	dialogue-en-opinions-step-2	am_michael
+en	True, commuting every day is exhausting.	dialogue_scene	dialogue-en-opinions-step-3	af_heart
+en	Are you ready to order?	dialogue_scene	dialogue-en-order-step-1	af_heart
+en	What would you like to drink?	dialogue_scene	dialogue-en-order-step-2	am_michael
+en	Here is the bill.	dialogue_scene	dialogue-en-order-step-3	af_heart
+en	Good afternoon, can I help you find something?	dialogue_scene	dialogue-en-pharmacy-step-1	af_heart
+en	Yes, we have two brands right here.	dialogue_scene	dialogue-en-pharmacy-step-2	am_michael
+en	No prescription needed. Anything else?	dialogue_scene	dialogue-en-pharmacy-step-3	af_heart
+en	Hi, what seems to be the issue in flat 4B?	dialogue_scene	dialogue-en-plumber-step-1	af_heart
+en	Can the plumber stop by tomorrow morning?	dialogue_scene	dialogue-en-plumber-step-2	am_michael
+en	Great, he'll arrive around nine.	dialogue_scene	dialogue-en-plumber-step-3	af_heart
+en	Welcome! Feel free to look around the studio.	dialogue_scene	dialogue-en-rent-step-1	af_heart
+en	Water is included, and electricity is paid separately.	dialogue_scene	dialogue-en-rent-step-2	am_michael
+en	The deposit equals one month's rent.	dialogue_scene	dialogue-en-rent-step-3	af_heart
+en	How can I help?	dialogue_scene	dialogue-en-shop-step-1	af_heart
+en	Is there a problem with the size?	dialogue_scene	dialogue-en-shop-step-2	am_michael
+en	Here's a larger one.	dialogue_scene	dialogue-en-shop-step-3	af_heart
+en	Hello, tech support speaking. What's the problem?	dialogue_scene	dialogue-en-tech-step-1	af_heart
+en	Have you tried restarting the router?	dialogue_scene	dialogue-en-tech-step-2	am_michael
+en	We'll need to send someone to check the line.	dialogue_scene	dialogue-en-tech-step-3	af_heart
+en	Look outside. What should we do this morning?	dialogue_scene	dialogue-en-weather-trip-step-1	af_heart
+en	Good idea! Let's check if we need tickets.	dialogue_scene	dialogue-en-weather-trip-step-2	am_michael
+en	It opens at ten, and tickets are available at the door.	dialogue_scene	dialogue-en-weather-trip-step-3	af_heart
+en	a glass of water	grammar_example	grammar-en-a	af_heart
+en	an apple	grammar_example	grammar-en-a	af_heart
+en	some rice	grammar_example	grammar-en-a	af_heart
+en	Dogs are loyal animals.	grammar_example	grammar-en-articles-zero	af_heart
+en	She is an engineer.	grammar_example	grammar-en-articles-zero	af_heart
+en	I am at home.	grammar_example	grammar-en-be	af_heart
+en	Is she your sister?	grammar_example	grammar-en-be	af_heart
+en	They aren't ready.	grammar_example	grammar-en-be	af_heart
+en	The subway is faster than the bus.	grammar_example	grammar-en-comparatives	af_heart
+en	This is the best bakery here.	grammar_example	grammar-en-comparatives	af_heart
+en	The hotel is across from the park.	grammar_example	grammar-en-direction	af_heart
+en	Walk past the hotel.	grammar_example	grammar-en-direction	af_heart
+en	Do they live here?	grammar_example	grammar-en-do	af_heart
+en	She doesn't work here.	grammar_example	grammar-en-do	af_heart
+en	I do the laundry on Saturdays.	grammar_example	grammar-en-do-make	af_heart
+en	Let's make a plan.	grammar_example	grammar-en-do-make	af_heart
+en	She felt tired after work.	grammar_example	grammar-en-ed-ing	af_heart
+en	The trip was tiring.	grammar_example	grammar-en-ed-ing	af_heart
+en	Actually, the store is closed.	grammar_example	grammar-en-false-friends-1	af_heart
+en	I borrowed a book at the library.	grammar_example	grammar-en-false-friends-1	af_heart
+en	If it rains, we will stay home.	grammar_example	grammar-en-first-cond	af_heart
+en	If she calls, tell her I'm busy.	grammar_example	grammar-en-first-cond	af_heart
+en	He has worked here since March.	grammar_example	grammar-en-for-since	af_heart
+en	She has lived here for five years.	grammar_example	grammar-en-for-since	af_heart
+en	I enjoy cooking on Sundays.	grammar_example	grammar-en-gerund-inf	af_heart
+en	She decided to take the train.	grammar_example	grammar-en-gerund-inf	af_heart
+en	Could I have a medical certificate?	grammar_example	grammar-en-health-travel	af_heart
+en	I have a fever and a sore throat.	grammar_example	grammar-en-health-travel	af_heart
+en	I am walking to work now.	grammar_example	grammar-en-ing	af_heart
+en	I walk to work every day.	grammar_example	grammar-en-ing	af_heart
+en	You don't have to pay today.	grammar_example	grammar-en-modals	af_heart
+en	You mustn't smoke inside.	grammar_example	grammar-en-modals	af_heart
+en	Do you know where the station is?	grammar_example	grammar-en-passive-indirect	af_heart
+en	This bridge was built in 1990.	grammar_example	grammar-en-passive-indirect	af_heart
+en	I was cooking when the phone rang.	grammar_example	grammar-en-past-cont	af_heart
+en	While they were walking, it started raining.	grammar_example	grammar-en-past-cont	af_heart
+en	Did you buy the tickets?	grammar_example	grammar-en-past-simple	af_heart
+en	We went to the beach yesterday.	grammar_example	grammar-en-past-simple	af_heart
+en	Turn off the light / Turn it off.	grammar_example	grammar-en-phrasals	af_heart
+en	We ran out of milk.	grammar_example	grammar-en-phrasals	af_heart
+en	Meet me at the entrance.	grammar_example	grammar-en-place-prep	af_heart
+en	She is on the train.	grammar_example	grammar-en-place-prep	af_heart
+en	Her brother is my friend.	grammar_example	grammar-en-possessive	af_heart
+en	His parents live in Lima.	grammar_example	grammar-en-possessive	af_heart
+en	That red bag is mine.	grammar_example	grammar-en-possessives-pron	af_heart
+en	This is Lucas's desk.	grammar_example	grammar-en-possessives-pron	af_heart
+en	Have you ever visited Recife?	grammar_example	grammar-en-present-perfect	af_heart
+en	I haven't finished yet.	grammar_example	grammar-en-present-perfect	af_heart
+en	Is the room warm enough?	grammar_example	grammar-en-quantifiers	af_heart
+en	We don't have much time.	grammar_example	grammar-en-quantifiers	af_heart
+en	It is raining today.	grammar_example	grammar-en-subject-order	af_heart
+en	Two expensive blue coats	grammar_example	grammar-en-subject-order	af_heart
+en	He has two classes.	grammar_example	grammar-en-third-person	af_heart
+en	She teaches math.	grammar_example	grammar-en-third-person	af_heart
+en	at seven	grammar_example	grammar-en-time	af_heart
+en	in August	grammar_example	grammar-en-time	af_heart
+en	on Friday	grammar_example	grammar-en-time	af_heart
+en	I'm going to travel in July.	grammar_example	grammar-en-will-going-to	af_heart
+en	Wait, I'll help you with that bag.	grammar_example	grammar-en-will-going-to	af_heart
+en	I go by Leo.	lesson_audio_11	en-10	am_adam
+en	Nice to see you again.	lesson_audio_11	en-10	af_heart
+en	It is a school bus.	lesson_audio_11	en-11	am_adam
+en	It is cold outside.	lesson_audio_11	en-11	af_heart
+en	I live with my grandparents.	lesson_audio_11	en-12	af_heart
+en	Their parents live nearby.	lesson_audio_11	en-12	am_adam
+en	I am looking for a man in a grey coat.	lesson_audio_11	en-13	af_heart
+en	The woman with glasses is my aunt.	lesson_audio_11	en-13	am_adam
+en	My dad is a mechanic.	lesson_audio_11	en-14	af_heart
+en	The cook works at a small hotel.	lesson_audio_11	en-14	am_adam
+en	Send the code to my new number.	lesson_audio_11	en-15	af_heart
+en	The postcode is on the envelope.	lesson_audio_11	en-15	am_adam
+en	February is a short month.	lesson_audio_11	en-16	am_adam
+en	The office is closed on New Year's Day.	lesson_audio_11	en-16	af_heart
+en	It's a quarter to five.	lesson_audio_11	en-17	am_adam
+en	Your train is ten minutes early.	lesson_audio_11	en-17	af_heart
+en	The children get dressed for school.	lesson_audio_11	en-18	am_adam
+en	They read before going to sleep.	lesson_audio_11	en-18	af_heart
+en	The bathroom is at the end of the hall.	lesson_audio_11	en-19	am_adam
+en	The stairs are next to the living room.	lesson_audio_11	en-19	af_heart
+en	I put your wallet in the top drawer.	lesson_audio_11	en-20	af_heart
+en	The umbrella is between the two chairs.	lesson_audio_11	en-20	am_adam
+en	Can you open the window a little?	lesson_audio_11	en-21	af_heart
+en	I'll clean the kitchen tonight.	lesson_audio_11	en-21	am_adam
+en	She is often early for class.	lesson_audio_11	en-22	am_adam
+en	We play cards once a month.	lesson_audio_11	en-22	af_heart
+en	Bring me a glass of water, please.	lesson_audio_11	en-23	af_heart
+en	We don't have any milk.	lesson_audio_11	en-23	am_adam
+en	I ordered the fish, not the pasta.	lesson_audio_11	en-24	af_heart
+en	Is there cheese in this sandwich?	lesson_audio_11	en-24	am_adam
+en	Does this sauce contain nuts?	lesson_audio_11	en-25	am_adam
+en	I take my coffee with a little milk.	lesson_audio_11	en-25	af_heart
+en	Here is your change.	lesson_audio_11	en-26	am_adam
+en	The cashier gave me two coins.	lesson_audio_11	en-26	af_heart
+en	I'm looking for a warm jacket.	lesson_audio_11	en-27	am_adam
+en	The green dress is next to the blue one.	lesson_audio_11	en-27	af_heart
+en	My office is close to the university.	lesson_audio_11	en-28	af_heart
+en	The clinic is near the river.	lesson_audio_11	en-28	am_adam
+en	Take the path through the park.	lesson_audio_11	en-29	af_heart
+en	Walk along the river until you see a gate.	lesson_audio_11	en-29	am_adam
+en	I need to change buses at the terminal.	lesson_audio_11	en-30	af_heart
+en	The school bus is late today.	lesson_audio_11	en-30	am_adam
+en	The train to Brighton is delayed.	lesson_audio_11	en-31	am_adam
+en	You can buy a single ticket at this machine.	lesson_audio_11	en-31	af_heart
+en	Our flight is on time.	lesson_audio_11	en-32	am_adam
+en	We need to find the check-in desk.	lesson_audio_11	en-32	af_heart
+en	Here is the key to room seven.	lesson_audio_11	en-33	am_adam
+en	There are extra towels in the wardrobe.	lesson_audio_11	en-33	af_heart
+en	The sky is clear this morning.	lesson_audio_11	en-34	am_adam
+en	We are going to the beach if it is sunny.	lesson_audio_11	en-34	af_heart
+en	I can't lift my left arm.	lesson_audio_11	en-35	af_heart
+en	My throat hurts today.	lesson_audio_11	en-35	am_adam
+en	Could you write down the address for me?	lesson_audio_11	en-36	am_adam
+en	Please speak a little more slowly.	lesson_audio_11	en-36	af_heart
+en	I'd love to, but I have to work.	lesson_audio_11	en-37	am_adam
+en	Let's take the earlier bus.	lesson_audio_11	en-37	af_heart
+en	Can you take a message for Jo?	lesson_audio_11	en-38	am_adam
+en	I got your message on the way home.	lesson_audio_11	en-38	af_heart
+en	My neighbors are moving this week.	lesson_audio_11	en-39	af_heart
+en	We are looking for a place to sit.	lesson_audio_11	en-39	am_adam
+en	What does this button do?	lesson_audio_11	en-40	af_heart
+en	Who is at the door?	lesson_audio_11	en-40	am_adam
+en	The museum isn't open today.	lesson_audio_11	en-41	am_adam
+en	There aren't any seats left.	lesson_audio_11	en-41	af_heart
+en	That child can count to twenty.	lesson_audio_11	en-42	af_heart
+en	You can leave your bag here.	lesson_audio_11	en-42	am_adam
+en	I missed the bus this morning.	lesson_audio_11	en-43	am_adam
+en	Were you at the meeting yesterday?	lesson_audio_11	en-43	af_heart
+en	Are you going to buy those shoes?	lesson_audio_11	en-44	am_adam
+en	The guests are going to arrive on Friday.	lesson_audio_11	en-44	af_heart
+en	I paid by card because I had no cash.	lesson_audio_11	en-45	af_heart
+en	The bookshop is across from the cinema.	lesson_audio_11	en-45	am_adam
+en	Don't forget to back up your presentation tonight.	lesson_audio_12	en-100	af_heart
+en	He didn't realize the pharmacy closed at eight.	lesson_audio_12	en-100	af_bella
+en	Let's catch up over coffee when you get back.	lesson_audio_12	en-100	am_adam
+en	You should keep all travel receipts until Monday.	lesson_audio_12	en-100	am_adam
+en	It gets dark very early in winter.	lesson_audio_12	en-46	am_adam
+en	It seems warmer inside the library.	lesson_audio_12	en-46	am_adam
+en	My brother has a fast red bicycle.	lesson_audio_12	en-46	af_bella
+en	We found a quiet little cafe near work.	lesson_audio_12	en-46	af_heart
+en	Life in a big city can be noisy.	lesson_audio_12	en-47	af_heart
+en	She plays the piano after dinner.	lesson_audio_12	en-47	am_adam
+en	She wears a uniform at the hospital.	lesson_audio_12	en-47	am_adam
+en	Students need a quiet place to study.	lesson_audio_12	en-47	af_bella
+en	Ana has two meetings before lunch.	lesson_audio_12	en-48	am_adam
+en	Everyone in our office speaks Portuguese.	lesson_audio_12	en-48	af_heart
+en	He tries to save money every month.	lesson_audio_12	en-48	af_bella
+en	This app helps learners practice daily.	lesson_audio_12	en-48	am_adam
+en	Are there any pharmacies open late?	lesson_audio_12	en-49	af_heart
+en	How much does this jacket cost?	lesson_audio_12	en-49	af_bella
+en	Is this seat taken right now?	lesson_audio_12	en-49	am_adam
+en	When are you free to talk?	lesson_audio_12	en-49	am_adam
+en	I don't agree with that decision.	lesson_audio_12	en-50	am_adam
+en	I'm not sure about the departure time.	lesson_audio_12	en-50	am_adam
+en	It isn't easy to wake up early.	lesson_audio_12	en-50	af_heart
+en	She can't hear you over the music.	lesson_audio_12	en-50	af_bella
+en	Please don't touch the wet paint.	lesson_audio_12	en-51	af_heart
+en	Push the green button to open the gate.	lesson_audio_12	en-51	am_adam
+en	The sign says pull, not push.	lesson_audio_12	en-51	af_bella
+en	They pretended not to hear the bell.	lesson_audio_12	en-51	am_adam
+en	How many people attended the workshop?	lesson_audio_12	en-52	am_adam
+en	I need to buy a notebook at the shop.	lesson_audio_12	en-52	af_heart
+en	The teacher gave us a helpful lecture.	lesson_audio_12	en-52	af_bella
+en	Wait a moment while I check the folder.	lesson_audio_12	en-52	am_adam
+en	Can you make coffee for our guests?	lesson_audio_12	en-53	am_adam
+en	I have to do some paperwork this afternoon.	lesson_audio_12	en-53	am_adam
+en	Let's make a shopping list before leaving.	lesson_audio_12	en-53	af_heart
+en	They made a reservation for eight o'clock.	lesson_audio_12	en-53	af_bella
+en	I read the news on my phone every morning.	lesson_audio_12	en-54	af_bella
+en	Put the clean plates on the top shelf.	lesson_audio_12	en-54	am_adam
+en	Sign your name at the bottom of the page.	lesson_audio_12	en-54	af_heart
+en	Turn left at the next traffic light.	lesson_audio_12	en-54	am_adam
+en	He rarely goes out at night.	lesson_audio_12	en-55	am_adam
+en	I always call my mom on her birthday.	lesson_audio_12	en-55	af_heart
+en	Let's talk again on Monday morning.	lesson_audio_12	en-55	am_adam
+en	They celebrate together at Christmas.	lesson_audio_12	en-55	af_bella
+en	The children's toys are in the box.	lesson_audio_12	en-56	am_adam
+en	The manager's office is on the second floor.	lesson_audio_12	en-56	am_adam
+en	These seats are ours, right?	lesson_audio_12	en-56	af_heart
+en	Whose umbrella is beside the door?	lesson_audio_12	en-56	af_bella
+en	Do you know her from the language course?	lesson_audio_12	en-57	af_bella
+en	Make yourself at home in the living room.	lesson_audio_12	en-57	af_heart
+en	She always looks at herself in the mirror.	lesson_audio_12	en-57	am_adam
+en	They blamed themselves for the delay.	lesson_audio_12	en-57	am_adam
+en	Add a little honey to the warm tea.	lesson_audio_12	en-58	am_adam
+en	Are there plenty of towels in the closet?	lesson_audio_12	en-58	am_adam
+en	He has very little patience for traffic.	lesson_audio_12	en-58	af_heart
+en	You spent too much time on that email.	lesson_audio_12	en-58	af_bella
+en	Are they coming to dinner tonight?	lesson_audio_12	en-59	am_adam
+en	I'm cooking dinner while listening to music.	lesson_audio_12	en-59	af_heart
+en	She is learning how to drive this month.	lesson_audio_12	en-59	am_adam
+en	The team is preparing the final slides.	lesson_audio_12	en-59	af_bella
+en	They decided to travel by train.	lesson_audio_12	en-60	am_adam
+en	We waited twenty minutes for the waiter.	lesson_audio_12	en-60	af_heart
+en	Were the museums open on Sunday?	lesson_audio_12	en-60	am_adam
+en	You weren't at the meeting this morning.	lesson_audio_12	en-60	af_bella
+en	He made a delicious soup for dinner.	lesson_audio_12	en-61	am_adam
+en	I felt much better after sleeping.	lesson_audio_12	en-61	af_bella
+en	They met each other five years ago.	lesson_audio_12	en-61	am_adam
+en	We left home early to avoid traffic.	lesson_audio_12	en-61	af_heart
+en	He sent the package on Tuesday morning.	lesson_audio_12	en-62	am_adam
+en	I wrote an email to the hotel manager.	lesson_audio_12	en-62	am_adam
+en	The guide knew the history of the town.	lesson_audio_12	en-62	af_heart
+en	We heard strange noises in the hallway.	lesson_audio_12	en-62	af_bella
+en	He didn't tell me about the change.	lesson_audio_12	en-63	af_heart
+en	How did you get home after midnight?	lesson_audio_12	en-63	am_adam
+en	I didn't understand the last question.	lesson_audio_12	en-63	af_bella
+en	She didn't go to work because of rain.	lesson_audio_12	en-63	am_adam
+en	Rent in the center is getting higher.	lesson_audio_12	en-64	af_heart
+en	Summer nights here are warmer than I expected.	lesson_audio_12	en-64	af_bella
+en	The second exam felt easier than the first.	lesson_audio_12	en-64	am_adam
+en	Today is not as humid as yesterday.	lesson_audio_12	en-64	am_adam
+en	Do you know the fastest way to the port?	lesson_audio_12	en-65	af_bella
+en	He is the tallest player on the team.	lesson_audio_12	en-65	af_heart
+en	It was the happiest day of our trip.	lesson_audio_12	en-65	am_adam
+en	That was the most helpful talk of the event.	lesson_audio_12	en-65	am_adam
+en	He got bored during the long delay.	lesson_audio_12	en-66	af_heart
+en	I read a very inspiring article this morning.	lesson_audio_12	en-66	am_adam
+en	The kids looked thrilled with the surprise.	lesson_audio_12	en-66	af_bella
+en	Waiting in long lines is very frustrating.	lesson_audio_12	en-66	am_adam
+en	Fortunately, we caught the last ferry.	lesson_audio_12	en-67	am_adam
+en	She works hard to support her studies.	lesson_audio_12	en-67	af_bella
+en	The waiter answered our questions politely.	lesson_audio_12	en-67	am_adam
+en	You explained the grammar rule clearly.	lesson_audio_12	en-67	af_heart
+en	Are you going to renew your gym membership?	lesson_audio_12	en-68	af_bella
+en	Look at those dark clouds, it's going to rain.	lesson_audio_12	en-68	am_adam
+en	Maybe we will meet again next year.	lesson_audio_12	en-68	am_adam
+en	Will you send me the receipt by email?	lesson_audio_12	en-68	af_heart
+en	Can you give me a ride to the station?	lesson_audio_12	en-69	af_bella
+en	Could we reschedule the call for Friday?	lesson_audio_12	en-69	am_adam
+en	Could you confirm our booking by message?	lesson_audio_12	en-69	af_heart
+en	Could you speak a little slower, please?	lesson_audio_12	en-69	am_adam
+en	Do I have to sign every single page?	lesson_audio_12	en-70	af_bella
+en	He had to take a cab because of the strike.	lesson_audio_12	en-70	af_heart
+en	Passengers must show their passport at boarding.	lesson_audio_12	en-70	am_adam
+en	They shouldn't leave the windows unlocked.	lesson_audio_12	en-70	am_adam
+en	If she calls tonight, tell her I'm resting.	lesson_audio_12	en-71	af_heart
+en	If we leave at six, we can catch the sunrise.	lesson_audio_12	en-71	af_bella
+en	We may visit Ouro Preto during the holiday.	lesson_audio_12	en-71	am_adam
+en	We might order pizza if everyone works late.	lesson_audio_12	en-71	am_adam
+en	Has your brother ever worked in a hotel?	lesson_audio_12	en-72	am_adam
+en	My parents have lived in the same house for years.	lesson_audio_12	en-72	af_heart
+en	This is the best coffee I have ever tasted.	lesson_audio_12	en-72	am_adam
+en	We have never had a problem with this landlord.	lesson_audio_12	en-72	af_bella
+en	I've just heard the good news from Ana.	lesson_audio_12	en-73	am_adam
+en	She has already packed her carry-on bag.	lesson_audio_12	en-73	af_bella
+en	They have just moved into a new apartment.	lesson_audio_12	en-73	af_heart
+en	We haven't booked the hotel room yet.	lesson_audio_12	en-73	am_adam
+en	He has had the same phone for four years.	lesson_audio_12	en-74	af_bella
+en	How long have you known your best friend?	lesson_audio_12	en-74	am_adam
+en	She has played volleyball since childhood.	lesson_audio_12	en-74	af_heart
+en	The bakery opened on this corner two years ago.	lesson_audio_12	en-74	am_adam
+en	He fell asleep while he was reading a novel.	lesson_audio_12	en-75	am_adam
+en	It was snowing lightly when our plane landed.	lesson_audio_12	en-75	am_adam
+en	They were having breakfast on the balcony.	lesson_audio_12	en-75	af_heart
+en	Were you sleeping when I texted you?	lesson_audio_12	en-75	af_bella
+en	In addition to English, she speaks fluent Spanish.	lesson_audio_12	en-76	am_adam
+en	The apartment is quiet, besides being near work.	lesson_audio_12	en-76	af_heart
+en	The hotel was simple, though the staff was great.	lesson_audio_12	en-76	am_adam
+en	Unless we leave now, we will miss the ferry.	lesson_audio_12	en-76	af_bella
+en	Have you considered taking the early train?	lesson_audio_12	en-77	af_bella
+en	I keep forgetting where I put my keys.	lesson_audio_12	en-77	af_heart
+en	We agreed to share the taxi fare.	lesson_audio_12	en-77	am_adam
+en	We hope to visit our relatives in December.	lesson_audio_12	en-77	am_adam
+en	I'll call you back after the meeting.	lesson_audio_12	en-78	am_adam
+en	Please fill out this short form first.	lesson_audio_12	en-78	af_heart
+en	We ran out of milk this morning.	lesson_audio_12	en-78	af_bella
+en	What time do you usually get up on Sundays?	lesson_audio_12	en-78	am_adam
+en	Can you drop me off near the subway?	lesson_audio_12	en-79	af_heart
+en	I just found out the flight is delayed.	lesson_audio_12	en-79	am_adam
+en	Let's set up a video call for Tuesday.	lesson_audio_12	en-79	am_adam
+en	The alarm went off at five thirty.	lesson_audio_12	en-79	af_bella
+en	By the way, did you pay the power bill?	lesson_audio_12	en-80	af_heart
+en	In general, people here are very welcoming.	lesson_audio_12	en-80	af_bella
+en	No wonder the café is always full.	lesson_audio_12	en-80	am_adam
+en	The store is in a very convenient location.	lesson_audio_12	en-80	am_adam
+en	All packages are checked at the entrance.	lesson_audio_12	en-81	af_heart
+en	Could you explain how this machine works?	lesson_audio_12	en-81	am_adam
+en	Do you know what time the bank opens?	lesson_audio_12	en-81	am_adam
+en	The old theater was restored last year.	lesson_audio_12	en-81	af_bella
+en	Please read the contract carefully before signing.	lesson_audio_12	en-82	af_bella
+en	The elevator is next to the garage gate.	lesson_audio_12	en-82	af_heart
+en	The neighborhood has great parks and markets.	lesson_audio_12	en-82	am_adam
+en	We signed a one-year lease yesterday.	lesson_audio_12	en-82	am_adam
+en	Could you send a technician before noon?	lesson_audio_12	en-83	af_bella
+en	Keep the spare key in a safe place.	lesson_audio_12	en-83	am_adam
+en	The bedroom window won't lock properly.	lesson_audio_12	en-83	am_adam
+en	The freezer is making a strange noise.	lesson_audio_12	en-83	af_heart
+en	I received a refund after two business days.	lesson_audio_12	en-84	af_bella
+en	Please check your bank balance before paying.	lesson_audio_12	en-84	am_adam
+en	The ATM ran out of cash earlier.	lesson_audio_12	en-84	af_heart
+en	We split the electricity bill equally.	lesson_audio_12	en-84	am_adam
+en	Can you share the folder with the team?	lesson_audio_12	en-85	am_adam
+en	The battery drains fast when brightness is high.	lesson_audio_12	en-85	af_heart
+en	The screen froze while I was typing.	lesson_audio_12	en-85	am_adam
+en	Turn on airplane mode before takeoff.	lesson_audio_12	en-85	af_bella
+en	He graduated in computer engineering last year.	lesson_audio_12	en-86	af_heart
+en	She managed a small team in Recife.	lesson_audio_12	en-86	am_adam
+en	Thank you for considering my application.	lesson_audio_12	en-86	af_bella
+en	We offer flexible hours and remote work.	lesson_audio_12	en-86	am_adam
+en	Could you clarify the second requirement?	lesson_audio_12	en-87	am_adam
+en	I'll send the meeting notes this afternoon.	lesson_audio_12	en-87	am_adam
+en	Let's review the budget figures together.	lesson_audio_12	en-87	af_heart
+en	Thank you for your quick response.	lesson_audio_12	en-87	af_bella
+en	Do you prefer studying in the morning?	lesson_audio_12	en-88	af_bella
+en	Let's review the vocabulary list before class.	lesson_audio_12	en-88	am_adam
+en	Reading short stories builds confidence fast.	lesson_audio_12	en-88	am_adam
+en	What topic did you choose for the essay?	lesson_audio_12	en-88	af_heart
+en	Could we test this feature one more time?	lesson_audio_12	en-89	af_heart
+en	Good teamwork makes hard tasks lighter.	lesson_audio_12	en-89	am_adam
+en	I see a small issue with the timeline.	lesson_audio_12	en-89	af_bella
+en	Maybe we could try a simpler layout.	lesson_audio_12	en-89	am_adam
+en	My back aches after sitting all day.	lesson_audio_12	en-90	af_bella
+en	Schedule a follow-up visit next week.	lesson_audio_12	en-90	am_adam
+en	Take this medicine twice a day after meals.	lesson_audio_12	en-90	am_adam
+en	You should rest for at least three days.	lesson_audio_12	en-90	af_heart
+en	I try to stretch for ten minutes daily.	lesson_audio_12	en-91	am_adam
+en	Is there a generic version of these pills?	lesson_audio_12	en-91	af_bella
+en	Keep this cream away from direct sunlight.	lesson_audio_12	en-91	af_heart
+en	Take a deep breath and relax your shoulders.	lesson_audio_12	en-91	am_adam
+en	Homemade meals are usually more nutritious.	lesson_audio_12	en-92	am_adam
+en	Let the cake cool before slicing it.	lesson_audio_12	en-92	af_bella
+en	Stir the sauce gently over low heat.	lesson_audio_12	en-92	am_adam
+en	Would you like to taste the soup first?	lesson_audio_12	en-92	af_heart
+en	Always check the visa rules before traveling.	lesson_audio_12	en-93	af_bella
+en	Check-in opens at two in the afternoon.	lesson_audio_12	en-93	am_adam
+en	Is breakfast served in the garden area?	lesson_audio_12	en-93	af_heart
+en	Packing light makes transfers much easier.	lesson_audio_12	en-93	am_adam
+en	Did you check in your large suitcase?	lesson_audio_12	en-94	af_heart
+en	Follow the green signs toward ground transport.	lesson_audio_12	en-94	am_adam
+en	Place liquids in a clear plastic bag.	lesson_audio_12	en-94	am_adam
+en	The plane landed smoothly despite the wind.	lesson_audio_12	en-94	af_bella
+en	Never cross a solid yellow line.	lesson_audio_12	en-95	af_bella
+en	The speed limit drops near the school zone.	lesson_audio_12	en-95	am_adam
+en	Turn on the headlights inside the fog.	lesson_audio_12	en-95	af_heart
+en	You can park free after seven p.m.	lesson_audio_12	en-95	am_adam
+en	Could I speak with the shift supervisor?	lesson_audio_12	en-96	af_bella
+en	Could you replace this cracked mug, please?	lesson_audio_12	en-96	am_adam
+en	How long will it take to receive a refund?	lesson_audio_12	en-96	af_heart
+en	Thank you for sorting this out so quickly.	lesson_audio_12	en-96	am_adam
+en	Don't worry, we'll cross that bridge later.	lesson_audio_12	en-97	am_adam
+en	I'm on the same page as you.	lesson_audio_12	en-97	af_bella
+en	Let's call it a day and finish tomorrow.	lesson_audio_12	en-97	am_adam
+en	Let's play it by ear after lunch.	lesson_audio_12	en-97	af_heart
+en	As far as I know, the museum opens at nine.	lesson_audio_12	en-98	af_bella
+en	I'm afraid I can't agree with that rule.	lesson_audio_12	en-98	am_adam
+en	I'm not so sure that will work.	lesson_audio_12	en-98	am_adam
+en	Not necessarily, it depends on the season.	lesson_audio_12	en-98	af_heart
+en	I'm so glad your phone turned up!	lesson_audio_12	en-99	am_adam
+en	That must have been so stressful for you!	lesson_audio_12	en-99	am_adam
+en	Then we spent an hour catching up.	lesson_audio_12	en-99	af_heart
+en	To make a long story short, we missed the boat.	lesson_audio_12	en-99	af_bella
+en	Good evening.	lesson_original	en-01	af_heart
+en	Good morning.	lesson_original	en-01	af_heart
+en	Good night.	lesson_original	en-01	af_heart
+en	See you tomorrow.	lesson_original	en-01	af_heart
+en	I am from Brazil.	lesson_original	en-02	af_heart
+en	My name is Ana.	lesson_original	en-02	af_heart
+en	Nice to meet you.	lesson_original	en-02	af_heart
+en	What is your name?	lesson_original	en-02	af_heart
+en	Excuse me, please.	lesson_original	en-03	af_heart
+en	I am sorry.	lesson_original	en-03	af_heart
+en	Thank you very much.	lesson_original	en-03	af_heart
+en	You are welcome.	lesson_original	en-03	af_heart
+en	Close the door, please.	lesson_original	en-04	af_heart
+en	My room is small.	lesson_original	en-04	af_heart
+en	The key is on the table.	lesson_original	en-04	af_heart
+en	The kitchen is here.	lesson_original	en-04	af_heart
+en	A coffee, please.	lesson_original	en-05	af_heart
+en	Do you have tea?	lesson_original	en-05	af_heart
+en	I would like some water.	lesson_original	en-05	af_heart
+en	The bill, please.	lesson_original	en-05	af_heart
+en	I work on Monday.	lesson_original	en-06	af_heart
+en	It is eight o'clock.	lesson_original	en-06	af_heart
+en	See you at noon.	lesson_original	en-06	af_heart
+en	The bus leaves at six.	lesson_original	en-06	af_heart
+en	Go straight ahead.	lesson_original	en-07	af_heart
+en	The park is near the school.	lesson_original	en-07	af_heart
+en	Turn left here.	lesson_original	en-07	af_heart
+en	Where is the station?	lesson_original	en-07	af_heart
+en	Can I pay by card?	lesson_original	en-08	af_heart
+en	Do you have a smaller size?	lesson_original	en-08	af_heart
+en	How much is this shirt?	lesson_original	en-08	af_heart
+en	I will take this one.	lesson_original	en-08	af_heart
+en	Are you free today?	lesson_original	en-09	af_heart
+en	I can come tomorrow.	lesson_original	en-09	af_heart
+en	Let's go to the park.	lesson_original	en-09	af_heart
+en	That sounds great.	lesson_original	en-09	af_heart
+en	Good morning, my surname is Costa, C-O-S-T-A. I have a reservation for two nights.	listening_session	listen-en-01	af_heart
+en	Attention passengers: bus fifteen leaves at eight fifty from platform two, not at eight fifteen.	listening_session	listen-en-02	am_michael
+en	Hi Leo, I left your glasses on the kitchen shelf and put the spare key inside the blue drawer.	listening_session	listen-en-03	af_bella
+en	I'd like a cheese sandwich without onions, please, and a large iced tea with no sugar.	listening_session	listen-en-04	am_adam
+en	Walk straight for two blocks, turn left after the bakery, and the pharmacy is across from the bank.	listening_session	listen-en-05	af_heart
+en	Flight two-forty to Lisbon is now boarding at gate twelve instead of gate nine. Please have your passport ready.	listening_session	listen-en-06	am_michael
+en	Hey Clara, it's Ben. I'm stuck in traffic on the bridge, so I'll be fifteen minutes late for lunch.	listening_session	listen-en-07	af_bella
+en	Actually, my parents aren't staying at a hotel; they're visiting the city library before lunch.	listening_session	listen-en-08	am_adam
+en	I have to do the laundry first, and then I'll make a quick salad before our guests arrive.	listening_session	listen-en-09	af_heart
+en	Meet me at the north exit at six thirty. I'm already on the train and my phone is in my jacket pocket.	listening_session	listen-en-10	am_michael
+en	On Saturday we took the early ferry, walked along the beach, and ate fresh fish at a small market.	listening_session	listen-en-11	af_bella
+en	I live near the harbor now, and I leave for work at seven every morning.	listening_session	listen-en-12	am_adam
+en	The subway is faster and cheaper than a taxi during rush hour, though the bus is quieter after nine.	listening_session	listen-en-13	af_heart
+en	I was nervous before the first lecture, yet the teacher's examples were so inspiring that nobody felt bored.	listening_session	listen-en-14	am_michael
+en	If it stays cloudy this afternoon, we'll visit the science museum instead of walking by the river.	listening_session	listen-en-15	af_bella
+en	We've already packed the kitchen boxes and just called the moving truck, but we haven't cleaned the balcony yet.	listening_session	listen-en-16	am_adam
+en	While I was backing up my presentation slides last night, the neighborhood lost power for twenty minutes.	listening_session	listen-en-17	af_heart
+en	I walk three blocks to the station and start work at nine sharp every weekday.	listening_session	listen-en-18	am_michael
+en	Please note that the water will be shut off on Tuesday between nine and eleven while the plumber replaces the main valve.	listening_session	listen-en-19	af_bella
+en	Thanks for sending the budget figures early. Could you add one slide comparing March and April before Thursday's call?	listening_session	listen-en-20	am_adam
+en	Take two drops in each eye before bed for five days, and keep the bottle away from direct heat.	listening_session	listen-en-21	af_heart
+en	Your compact car is parked in space fourteen. Please return it with a full tank before six p.m. on Sunday.	listening_session	listen-en-22	am_michael
+en	The ferry looks like a small ship, and from the deck you can see white sheep on the green hill.	listening_session	listen-en-23	af_bella
+en	At first, writing emails in English felt hard, but now it's a piece of cake because I practice once in a while with a friend.	listening_session	listen-en-24	am_adam
+en	sheep	minimal_pair	mp-en-01	af_heart
+en	leave	minimal_pair	mp-en-02	af_heart
+en	beat	minimal_pair	mp-en-03	af_heart
+en	pool	minimal_pair	mp-en-04	af_heart
+en	walk	minimal_pair	mp-en-05	af_heart
+en	bad	minimal_pair	mp-en-06	af_heart
+en	hat	minimal_pair	mp-en-07	af_heart
+en	cup	minimal_pair	mp-en-08	af_heart
+en	think	minimal_pair	mp-en-09	af_heart
+en	three	minimal_pair	mp-en-10	af_heart
+en	coat	minimal_pair	mp-en-11	af_heart
+en	cheap	minimal_pair	mp-en-12	af_heart
+en	feet	minimal_pair	mp-en-13	af_heart
+en	reach	minimal_pair	mp-en-14	af_heart
+en	full	minimal_pair	mp-en-15	af_heart
+en	fifteen	minimal_pair	mp-en-16	af_heart
+en	ship	minimal_pair_option	mp-en-01	af_heart
+en	live	minimal_pair_option	mp-en-02	af_heart
+en	bit	minimal_pair_option	mp-en-03	af_heart
+en	pull	minimal_pair_option	mp-en-04	af_heart
+en	work	minimal_pair_option	mp-en-05	af_heart
+en	bed	minimal_pair_option	mp-en-06	af_heart
+en	hot	minimal_pair_option	mp-en-07	af_heart
+en	cap	minimal_pair_option	mp-en-08	af_heart
+en	sink	minimal_pair_option	mp-en-09	af_heart
+en	tree	minimal_pair_option	mp-en-10	af_heart
+en	caught	minimal_pair_option	mp-en-11	af_heart
+en	chip	minimal_pair_option	mp-en-12	af_heart
+en	fit	minimal_pair_option	mp-en-13	af_heart
+en	rich	minimal_pair_option	mp-en-14	af_heart
+en	fool	minimal_pair_option	mp-en-15	af_heart
+en	fifty	minimal_pair_option	mp-en-16	af_heart
+en	Hello, my name is Rafael, but please call me Rafa.	speaking_activity	speak-en-01	af_heart
+en	I am from Brazil and I work as an engineer.	speaking_activity	speak-en-02	am_michael
+en	My morning class starts at half past eight.	speaking_activity	speak-en-03	af_bella
+en	I wake up at six and make coffee before work.	speaking_activity	speak-en-04	am_adam
+en	The keys are inside the top drawer next to the lamp.	speaking_activity	speak-en-05	af_heart
+en	Can you wash the dishes while I take out the trash?	speaking_activity	speak-en-06	am_michael
+en	I would like the grilled chicken without onions, please.	speaking_activity	speak-en-07	af_bella
+en	Excuse me, where is the fitting room? This shirt is too small.	speaking_activity	speak-en-08	am_adam
+en	Could you tell me how to get to the train station?	speaking_activity	speak-en-09	af_heart
+en	We need to get off at the next stop after the bridge.	speaking_activity	speak-en-10	am_michael
+en	I have a reservation under Silva for two nights.	speaking_activity	speak-en-11	af_bella
+en	Sorry, could you speak a little more slowly, please?	speaking_activity	speak-en-12	am_adam
+en	Would you like to join us for lunch on Sunday?	speaking_activity	speak-en-13	af_heart
+en	Tell Ana that I am on my way and will be there soon.	speaking_activity	speak-en-14	am_michael
+en	It is raining hard outside, so take an umbrella.	speaking_activity	speak-en-15	af_bella
+en	My sister teaches math and watches the news every night.	speaking_activity	speak-en-16	am_adam
+en	Actually, my parents work near the city library.	speaking_activity	speak-en-17	af_heart
+en	I usually do the laundry on Saturday and make dinner at home.	speaking_activity	speak-en-18	am_michael
+en	She is sitting on the train and arriving at noon.	speaking_activity	speak-en-19	af_bella
+en	That green backpack isn't mine; it's Lucas's.	speaking_activity	speak-en-20	am_adam
+en	We walked along the beach and watched a movie.	speaking_activity	speak-en-21	af_heart
+en	Where did you buy those comfortable running shoes?	speaking_activity	speak-en-22	am_michael
+en	This neighborhood is quieter and greener than downtown.	speaking_activity	speak-en-23	af_bella
+en	I felt really tired because the hike was very tiring.	speaking_activity	speak-en-24	am_adam
+en	Don't carry that heavy box alone; I'll help you right now.	speaking_activity	speak-en-25	af_heart
+en	You should back up your photos before updating your phone.	speaking_activity	speak-en-26	am_michael
+en	Have you ever traveled by train through the mountains?	speaking_activity	speak-en-27	af_bella
+en	I was cooking dinner when the lights suddenly went out.	speaking_activity	speak-en-28	am_adam
+en	Please turn the lights off before you leave, or turn them off now.	speaking_activity	speak-en-29	af_heart
+en	Could you tell me what time the museum opens today?	speaking_activity	speak-en-30	am_michael
+en	There is a small leak under the sink, so we need a plumber.	speaking_activity	speak-en-31	af_bella
+en	My main strength is organizing deadlines and helping teammates.	speaking_activity	speak-en-32	am_adam
+en	I've had a sore throat and a mild cough since yesterday.	speaking_activity	speak-en-33	af_heart
+en	Excuse me, I think we were overcharged on this hotel bill.	speaking_activity	speak-en-34	am_michael
+en	I see your point, though I think a hybrid plan works better.	speaking_activity	speak-en-35	af_bella
+en	I live ten minutes from work, so I leave home at eight.	speaking_activity	speak-en-36	am_adam
+en	When Daniel landed in Porto, he waited by carousel three for his dark blue suitcase. Almost everyone left, and only one similar blue bag remained. Daniel checked the luggage tag and noticed another name on it. He took the bag to the lost-and-found desk right away. Five minutes later, another passenger walked up carrying Daniel's actual suitcase! Both travelers laughed, exchanged their bags, and thanked the staff.	story_full	story-en-airport	af_heart+am_michael
+en	Rafael visited three apartments before choosing his new place. The first one was cheap, yet the street was too noisy at night. The second flat had a huge kitchen, although there was no elevator and he had to climb four floors. The third apartment cost a little more, but it got morning sunlight and included water in the rent. Rafael signed the one-year lease on Friday afternoon.	story_full	story-en-apartment	af_heart+am_michael
+en	Lucas woke up on Wednesday with a sore throat and a mild fever. Because he was flying to Recife on Friday, he decided to see a doctor right away. At the clinic, the nurse checked his blood pressure and temperature. The doctor said it was only a light infection, wrote a prescription, and advised him to drink plenty of water and rest for two days. By Friday morning, Lucas felt much better and caught his flight on time.	story_full	story-en-clinic	af_heart+am_michael
+en	Camila arrived in Toronto for a short college course. On Monday, she wanted to buy a Portuguese-English dictionary, so she walked into a place called Central Library. When she asked how much a dictionary cost, the staff smiled kindly. “Actually, you can only borrow books here,” the librarian explained. “If you want to buy one, there is a bookstore across the street.” Camila laughed and thanked her for the tip.	story_full	story-en-false-friends	af_heart+am_michael
+en	For months, André tried to run five kilometers every morning before work, but he always felt exhausted by Thursday. A friend who is a physical trainer gave him simple advice: “You shouldn't push so hard on day one. Start with twenty minutes three times a week and stretch afterward.” André followed the tip, slept better, and finally kept the habit for six straight months.	story_full	story-en-gym	af_heart+am_michael
+en	Beatriz prepared all week for her first video interview in English. Ten minutes before the call, her Wi-Fi connection suddenly dropped. Instead of panicking, she restarted the router and also turned on her phone hotspot as a backup. Two minutes later, the internet came back smoothly. During the interview, she spoke clearly about her customer service experience and asked thoughtful questions about the team.	story_full	story-en-interview	af_heart+am_michael
+en	On Tuesday morning, Bruno's manager asked if the monthly budget slides could be ready by Thursday instead of Friday. Bruno looked at his schedule and saw two long calls on Wednesday. Instead of saying no right away, he suggested sharing the data entry with Helena, who had already finished her part. Together they reviewed all figures on Wednesday afternoon and sent the final presentation ahead of the deadline.	story_full	story-en-office	af_heart+am_michael
+en	Nora leaves home at nine. She goes to the park to meet Max. At the gate she reads a text from him: “The park is closed today. I'm at the café across the street.” Nora crosses at the lights. Max is waiting by the window. There are two cups on the table, but only one contains coffee. The other is Nora's tea.	story_full	story-en-park	af_heart+am_michael
+en	Pedro and Sofia planned a Sunday picnic by the lake. All week the forecast promised clear skies, yet on Sunday morning dark clouds covered the city. While they were packing the sandwiches, heavy rain started falling. Instead of canceling, Sofia called their friends and invited everyone to her living room. They spread a large blanket on the floor, played board games, and enjoyed the afternoon indoors.	story_full	story-en-rain	af_heart+am_michael
+en	Marina invited two coworkers for dinner, but she got stuck in traffic and arrived home at seven. She didn't have time for a complicated recipe, so she checked the fridge. There were fresh tomatoes, garlic, spinach, and whole-grain pasta. While the water was boiling, she chopped the tomatoes and stirred a quick sauce with olive oil. Her guests arrived at seven thirty, and the meal tasted delicious.	story_full	story-en-recipe	af_heart+am_michael
+en	When Paula checked her bank app after returning from Florianópolis, she noticed the hotel had charged her twice for the two-night stay. She didn't lose her temper. First, she saved a screenshot of both charges and attached her checkout receipt to an email. Within three hours, the hotel manager apologized politely and confirmed a full refund to her card within two business days.	story_full	story-en-refund	af_heart+am_michael
+en	Bea needs a shirt for work. The white shirt in the window costs eighteen dollars, but it is too small. A shop assistant finds a blue shirt in her size. It's three dollars more. Bea tries it on and pays by card. She puts the receipt in her bag.	story_full	story-en-shirt	af_heart+am_michael
+en	On Friday evening, Tiago was reading a book on the commuter train when someone called his name. It was Fernanda, a classmate he hadn't seen since university five years earlier. At first, neither of them knew where to start, so they laughed and ordered two coffees at the station café after getting off. By the end of the hour, they had shared work updates, travel stories, and promised to keep in touch.	story_full	story-en-storyteller	af_heart+am_michael
+en	Ivo has a ticket to York. The board first says platform six. Just before two, a message changes the platform to nine. Ivo shows the screen to an employee. She points to the stairs and says, “Your train leaves in ten minutes.” Ivo goes upstairs and finds his train.	story_full	story-en-ticket	af_heart+am_michael
+en	actual suitcase	story_vocab	story-en-airport	af_heart
+en	lost-and-found desk	story_vocab	story-en-airport	af_heart
+en	luggage tag	story_vocab	story-en-airport	af_heart
+en	climb four floors	story_vocab	story-en-apartment	af_heart
+en	morning sunlight	story_vocab	story-en-apartment	af_heart
+en	signed the lease	story_vocab	story-en-apartment	af_heart
+en	caught his flight	story_vocab	story-en-clinic	af_heart
+en	sore throat	story_vocab	story-en-clinic	af_heart
+en	wrote a prescription	story_vocab	story-en-clinic	af_heart
+en	actually	story_vocab	story-en-false-friends	af_heart
+en	bookstore	story_vocab	story-en-false-friends	af_heart
+en	borrow books	story_vocab	story-en-false-friends	af_heart
+en	felt exhausted	story_vocab	story-en-gym	af_heart
+en	push so hard	story_vocab	story-en-gym	af_heart
+en	six straight months	story_vocab	story-en-gym	af_heart
+en	as a backup	story_vocab	story-en-interview	af_heart
+en	connection dropped	story_vocab	story-en-interview	af_heart
+en	thoughtful questions	story_vocab	story-en-interview	af_heart
+en	ahead of the deadline	story_vocab	story-en-office	af_heart
+en	budget slides	story_vocab	story-en-office	af_heart
+en	data entry	story_vocab	story-en-office	af_heart
+en	across the street	story_vocab	story-en-park	af_heart
+en	at the gate	story_vocab	story-en-park	af_heart
+en	by the window	story_vocab	story-en-park	af_heart
+en	board games	story_vocab	story-en-rain	af_heart
+en	clear skies	story_vocab	story-en-rain	af_heart
+en	heavy rain	story_vocab	story-en-rain	af_heart
+en	chopped the tomatoes	story_vocab	story-en-recipe	af_heart
+en	got stuck in traffic	story_vocab	story-en-recipe	af_heart
+en	while the water was boiling	story_vocab	story-en-recipe	af_heart
+en	business days	story_vocab	story-en-refund	af_heart
+en	charged her twice	story_vocab	story-en-refund	af_heart
+en	full refund	story_vocab	story-en-refund	af_heart
+en	in her size	story_vocab	story-en-shirt	af_heart
+en	receipt	story_vocab	story-en-shirt	af_heart
+en	try it on	story_vocab	story-en-shirt	af_heart
+en	after getting off	story_vocab	story-en-storyteller	af_heart
+en	commuter train	story_vocab	story-en-storyteller	af_heart
+en	keep in touch	story_vocab	story-en-storyteller	af_heart
+en	departure board	story_vocab	story-en-ticket	af_heart
+en	go upstairs	story_vocab	story-en-ticket	af_heart
+en	just before	story_vocab	story-en-ticket	af_heart
+en	Could you spell your surname?	vocab_11	en-10	am_michael
+en	Hello, I'm Rafael.	vocab_11	en-10	af_heart
+en	Please call me Jo.	vocab_11	en-10	af_bella
+en	I am ready for class.	vocab_11	en-11	am_michael
+en	They are my neighbors.	vocab_11	en-11	af_heart
+en	We are from the same town.	vocab_11	en-11	af_bella
+en	His cousin is at the door.	vocab_11	en-12	af_bella
+en	Our aunt lives in Recife.	vocab_11	en-12	am_michael
+en	This is my older sister.	vocab_11	en-12	af_heart
+en	My sister is tall and quiet.	vocab_11	en-13	af_bella
+en	She is wearing a red scarf.	vocab_11	en-13	am_michael
+en	The boy has curly hair.	vocab_11	en-13	af_heart
+en	He is an engineer.	vocab_11	en-14	am_michael
+en	I'm a nurse at the hospital.	vocab_11	en-14	af_heart
+en	She drives a city bus.	vocab_11	en-14	af_bella
+en	My phone number ends in zero.	vocab_11	en-15	am_michael
+en	We live at number twenty-four.	vocab_11	en-15	af_bella
+en	Write your email address here.	vocab_11	en-15	af_heart
+en	My birthday is in April.	vocab_11	en-16	af_heart
+en	The concert is on June fifth.	vocab_11	en-16	am_michael
+en	What date is it today?	vocab_11	en-16	af_bella
+en	It's half past nine.	vocab_11	en-17	af_heart
+en	The game starts at seven thirty.	vocab_11	en-17	am_michael
+en	We usually eat around noon.	vocab_11	en-17	af_bella
+en	I wake up before six.	vocab_11	en-18	af_heart
+en	She brushes her teeth after breakfast.	vocab_11	en-18	am_michael
+en	We take a shower in the evening.	vocab_11	en-18	af_bella
+en	The bedroom has a large closet.	vocab_11	en-19	af_bella
+en	There are three chairs in the kitchen.	vocab_11	en-19	am_michael
+en	There is a window above the sink.	vocab_11	en-19	af_heart
+en	Look behind the curtain.	vocab_11	en-20	af_bella
+en	The keys are inside the blue bag.	vocab_11	en-20	am_michael
+en	Your glasses are under the newspaper.	vocab_11	en-20	af_heart
+en	Can you wash the dishes?	vocab_11	en-21	am_michael
+en	Take out the trash, please.	vocab_11	en-21	af_heart
+en	The floor needs a good sweep.	vocab_11	en-21	af_bella
+en	He never drinks coffee at night.	vocab_11	en-22	am_michael
+en	I sometimes cook with my mother.	vocab_11	en-22	af_bella
+en	We usually shop on Sundays.	vocab_11	en-22	af_heart
+en	Add a little salt to the soup.	vocab_11	en-23	am_michael
+en	I need a loaf of bread.	vocab_11	en-23	af_bella
+en	There are some eggs in the fridge.	vocab_11	en-23	af_heart
+en	Can I see the menu?	vocab_11	en-24	am_michael
+en	I'd like the vegetable soup, please.	vocab_11	en-24	af_heart
+en	I'll have the chicken with rice.	vocab_11	en-24	af_bella
+en	I like fresh fruit for breakfast.	vocab_11	en-25	af_heart
+en	Please make mine without onions.	vocab_11	en-25	am_michael
+en	She prefers tea to coffee.	vocab_11	en-25	af_bella
+en	How much are the grapes?	vocab_11	en-26	am_michael
+en	I need half a kilo of oranges.	vocab_11	en-26	af_bella
+en	These apples are two dollars a kilo.	vocab_11	en-26	af_heart
+en	Do you have these shoes in black?	vocab_11	en-27	af_heart
+en	Those trousers are too long.	vocab_11	en-27	af_bella
+en	Where is the fitting room?	vocab_11	en-27	am_michael
+en	The library is across from the park.	vocab_11	en-28	af_heart
+en	The post office is on the corner.	vocab_11	en-28	am_michael
+en	There is a market behind the church.	vocab_11	en-28	af_bella
+en	Cross at the traffic lights.	vocab_11	en-29	am_michael
+en	Go past the petrol station.	vocab_11	en-29	af_heart
+en	Turn right after the bridge.	vocab_11	en-29	af_bella
+en	Does this bus go downtown?	vocab_11	en-30	af_heart
+en	Wait beside the bus shelter.	vocab_11	en-30	af_bella
+en	We get off at the next stop.	vocab_11	en-30	am_michael
+en	A return ticket to Oxford, please.	vocab_11	en-31	af_heart
+en	Keep your ticket until the end of the trip.	vocab_11	en-31	af_bella
+en	The train leaves from platform four.	vocab_11	en-31	am_michael
+en	Boarding starts at gate twelve.	vocab_11	en-32	am_michael
+en	Put your bag on the scale.	vocab_11	en-32	af_bella
+en	Show your passport at the counter.	vocab_11	en-32	af_heart
+en	I have a reservation under Costa.	vocab_11	en-33	af_heart
+en	Is breakfast included?	vocab_11	en-33	af_bella
+en	We are staying for two nights.	vocab_11	en-33	am_michael
+en	It's going to rain this afternoon.	vocab_11	en-34	af_heart
+en	It's windy by the sea.	vocab_11	en-34	am_michael
+en	Take an umbrella with you.	vocab_11	en-34	af_bella
+en	I have a headache.	vocab_11	en-35	af_heart
+en	My appointment is at ten in the morning.	vocab_11	en-35	am_michael
+en	Please take a seat in the waiting room.	vocab_11	en-35	af_bella
+en	Excuse me, I am lost.	vocab_11	en-36	af_heart
+en	I can't find my wallet.	vocab_11	en-36	af_bella
+en	My phone has no battery left.	vocab_11	en-36	am_michael
+en	Can we make it on Sunday instead?	vocab_11	en-37	af_bella
+en	Let's meet after class.	vocab_11	en-37	am_michael
+en	Would you like to join us for lunch?	vocab_11	en-37	af_heart
+en	I'll call you back in five minutes.	vocab_11	en-38	af_bella
+en	Please leave a message after the tone.	vocab_11	en-38	af_heart
+en	Tell Ben that I am on my way.	vocab_11	en-38	am_michael
+en	I am waiting for my friend.	vocab_11	en-39	af_heart
+en	She is reading a letter.	vocab_11	en-39	am_michael
+en	The children are playing outside.	vocab_11	en-39	af_bella
+en	Do you live in this neighborhood?	vocab_11	en-40	af_heart
+en	Does your brother play football?	vocab_11	en-40	am_michael
+en	What do you usually do after work?	vocab_11	en-40	af_bella
+en	He doesn't work on Fridays.	vocab_11	en-41	am_michael
+en	I don't drive to work.	vocab_11	en-41	af_heart
+en	We aren't ready yet.	vocab_11	en-41	af_bella
+en	Can we sit by the window?	vocab_11	en-42	am_michael
+en	I can swim across the pool.	vocab_11	en-42	af_heart
+en	She can play the guitar.	vocab_11	en-42	af_bella
+en	The tickets were on the desk.	vocab_11	en-43	am_michael
+en	We visited my aunt last weekend.	vocab_11	en-43	af_bella
+en	Yesterday I was at the library.	vocab_11	en-43	af_heart
+en	I'm going to visit the market tomorrow.	vocab_11	en-44	af_heart
+en	She plans to call the hotel tomorrow.	vocab_11	en-44	af_bella
+en	We're going to cook at home tonight.	vocab_11	en-44	am_michael
+en	I need two tickets for the afternoon show.	vocab_11	en-45	af_bella
+en	Let's meet at the station at ten.	vocab_11	en-45	af_heart
+en	The bakery sells fresh bread until noon.	vocab_11	en-45	am_michael
+es	Pase por favor, esta es la sala principal.	dialogue_scene	dialogue-es-alquiler-step-1	ef_dora
+es	Sí, incluye sofá, cama y mesa de comedor.	dialogue_scene	dialogue-es-alquiler-step-2	em_alex
+es	Pedimos un mes de fianza al firmar el contrato.	dialogue_scene	dialogue-es-alquiler-step-3	ef_dora
+es	¡Qué gusto verte! ¿Qué tal tus vacaciones?	dialogue_scene	dialogue-es-amigos-step-1	ef_dora
+es	¿Y tuvieron buen tiempo por allá?	dialogue_scene	dialogue-es-amigos-step-2	em_alex
+es	¡Qué envidia sana! Tienes que mostrarme las fotos.	dialogue_scene	dialogue-es-amigos-step-3	ef_dora
+es	Hola, recibí tu mensaje. ¿Qué ocurrió en el apartamento?	dialogue_scene	dialogue-es-averias-step-1	ef_dora
+es	Entiendo. ¿A qué hora estás en casa?	dialogue_scene	dialogue-es-averias-step-2	em_alex
+es	Perfecto, irá entre las nueve y las diez.	dialogue_scene	dialogue-es-averias-step-3	ef_dora
+es	¿Qué tal le queda esa chaqueta?	dialogue_scene	dialogue-es-compras-step-1	ef_dora
+es	Pruebe esta talla mediana, por favor.	dialogue_scene	dialogue-es-compras-step-2	em_alex
+es	Le queda excelente. ¿Se la lleva?	dialogue_scene	dialogue-es-compras-step-3	ef_dora
+es	Buenas tardes. ¿Qué síntomas tiene?	dialogue_scene	dialogue-es-doctor-step-1	ef_dora
+es	¿Es usted alérgico a algún medicamento?	dialogue_scene	dialogue-es-doctor-step-2	em_alex
+es	Le receto este jarabe y dos días de reposo.	dialogue_scene	dialogue-es-doctor-step-3	ef_dora
+es	Buenas tardes. ¿En qué puedo ayudarle?	dialogue_scene	dialogue-es-hotel-step-1	ef_dora
+es	¿Cuántas noches se queda?	dialogue_scene	dialogue-es-hotel-step-2	em_alex
+es	Esta es la llave.	dialogue_scene	dialogue-es-hotel-step-3	ef_dora
+es	Hola, soy Carmen. ¿Cómo te llamas?	dialogue_scene	dialogue-es-intro-step-1	ef_dora
+es	Mucho gusto. ¿De dónde eres?	dialogue_scene	dialogue-es-intro-step-2	em_alex
+es	La primera clase es mañana.	dialogue_scene	dialogue-es-intro-step-3	ef_dora
+es	¿Vamos al cine esta tarde?	dialogue_scene	dialogue-es-plans-step-1	ef_dora
+es	Entonces, ¿quedamos el sábado?	dialogue_scene	dialogue-es-plans-step-2	em_alex
+es	Perfecto. ¿A las seis, frente al cine?	dialogue_scene	dialogue-es-plans-step-3	ef_dora
+es	Buenas noches. ¿En qué podemos ayudarle?	dialogue_scene	dialogue-es-reclamo-step-1	ef_dora
+es	Necesito el número de etiqueta y dónde se aloja.	dialogue_scene	dialogue-es-reclamo-step-2	em_alex
+es	Ya registramos el informe. La enviaremos mañana.	dialogue_scene	dialogue-es-reclamo-step-3	ef_dora
+es	¿Desean algo más o les traigo la cuenta?	dialogue_scene	dialogue-es-restaurante-pago-step-1	ef_dora
+es	Aquí tiene la cuenta. Son cuarenta euros.	dialogue_scene	dialogue-es-restaurante-pago-step-2	em_alex
+es	Tiene razón, disculpe el error. Aquí está corregida.	dialogue_scene	dialogue-es-restaurante-pago-step-3	ef_dora
+es	Hola, ¿pudiste revisar los datos de este mes?	dialogue_scene	dialogue-es-trabajo-step-1	ef_dora
+es	Sí, acabo de verlo. ¡Buen trabajo!	dialogue_scene	dialogue-es-trabajo-step-2	em_alex
+es	Claro, nos vemos a las nueve y media entonces.	dialogue_scene	dialogue-es-trabajo-step-3	ef_dora
+es	Buenos días, ¿en qué puedo ayudarle?	dialogue_scene	dialogue-es-viaje-cambio-step-1	ef_dora
+es	Sí, todavía quedan asientos libres a las cuatro.	dialogue_scene	dialogue-es-viaje-cambio-step-2	em_alex
+es	Sin costo adicional si cambia con dos horas de adelanto.	dialogue_scene	dialogue-es-viaje-cambio-step-3	ef_dora
+es	¿Cuánto cuesta la leche?	grammar_example	grammar-es-cuanto	ef_dora
+es	¿Cuánto cuestan los tomates?	grammar_example	grammar-es-cuanto	ef_dora
+es	Si vienes, te doy tu libro.	grammar_example	grammar-es-diacriticos	ef_dora
+es	Sí, quiero té verde.	grammar_example	grammar-es-diacriticos	ef_dora
+es	Trabajo en una oficina.	grammar_example	grammar-es-falsos-cognatos	ef_dora
+es	Un vaso de agua fría.	grammar_example	grammar-es-falsos-cognatos	ef_dora
+es	El tren es tan rápido como el coche.	grammar_example	grammar-es-futuro-compar	ef_dora
+es	Hay que respetar el límite.	grammar_example	grammar-es-futuro-compar	ef_dora
+es	El viaje fue muy cómodo.	grammar_example	grammar-es-heterogenericos	ef_dora
+es	La leche está en la nevera.	grammar_example	grammar-es-heterogenericos	ef_dora
+es	Es la una.	grammar_example	grammar-es-hora	ef_dora
+es	Son las ocho y media.	grammar_example	grammar-es-hora	ef_dora
+es	Antes vivíamos cerca del mar.	grammar_example	grammar-es-imperfecto	ef_dora
+es	Caminaba por la plaza cuando vi a Marta.	grammar_example	grammar-es-imperfecto	ef_dora
+es	Ayer fui al médico.	grammar_example	grammar-es-indefinido	ef_dora
+es	Hoy he leído dos artículos.	grammar_example	grammar-es-indefinido	ef_dora
+es	La sala es muy luminosa.	grammar_example	grammar-es-muy-mucho	ef_dora
+es	Lo importante es descansar.	grammar_example	grammar-es-muy-mucho	ef_dora
+es	Este informe es para mañana.	grammar_example	grammar-es-por-para	ef_dora
+es	Gracias por tu ayuda.	grammar_example	grammar-es-por-para	ef_dora
+es	mis zapatos	grammar_example	grammar-es-posesivos	ef_dora
+es	nuestra casa	grammar_example	grammar-es-posesivos	ef_dora
+es	nuestros amigos	grammar_example	grammar-es-posesivos	ef_dora
+es	No trabajo hoy.	grammar_example	grammar-es-preguntas	ef_dora
+es	Voy a llamar mañana.	grammar_example	grammar-es-preguntas	ef_dora
+es	¿Dónde vives?	grammar_example	grammar-es-preguntas	ef_dora
+es	Me gustan las frutas frescas.	grammar_example	grammar-es-pronomes	ef_dora
+es	Ya se lo expliqué al jefe.	grammar_example	grammar-es-pronomes	ef_dora
+es	Me levanto temprano.	grammar_example	grammar-es-reflexivos	ef_dora
+es	¿Te duchas antes del desayuno?	grammar_example	grammar-es-reflexivos	ef_dora
+es	El libro está en la mesa.	grammar_example	grammar-es-ser	ef_dora
+es	Hay un libro en la mesa.	grammar_example	grammar-es-ser	ef_dora
+es	¿Ustedes viven cerca? (América)	grammar_example	grammar-es-variacoes	ef_dora
+es	¿Vosotros vivís cerca? (Espanha)	grammar_example	grammar-es-variacoes	ef_dora
+es	Aunque tenía prisa, me detuve a saludar.	grammar_example	grammar-es-vida-a2	ef_dora
+es	El piso es pequeño; sin embargo, es cómodo.	grammar_example	grammar-es-vida-a2	ef_dora
+es	Es un placer conocerte.	lesson_audio_11	es-08	em_santa
+es	Soy nueva en el barrio.	lesson_audio_11	es-08	ef_dora
+es	Ella es médica.	lesson_audio_11	es-09	ef_dora
+es	Ellas están cansadas.	lesson_audio_11	es-09	em_santa
+es	Su padre trabaja aquí.	lesson_audio_11	es-10	ef_dora
+es	Tu nieto ya está en casa.	lesson_audio_11	es-10	em_santa
+es	La chica de pelo corto está en la puerta.	lesson_audio_11	es-11	ef_dora
+es	Soy estudiante de historia.	lesson_audio_11	es-11	em_santa
+es	El piso cuesta seiscientos euros al mes.	lesson_audio_11	es-12	ef_dora
+es	La mesa ocho está libre.	lesson_audio_11	es-12	em_santa
+es	El sábado visitamos a mi familia.	lesson_audio_11	es-13	ef_dora
+es	Mañana es el último día de junio.	lesson_audio_11	es-13	em_santa
+es	La farmacia cierra a las nueve.	lesson_audio_11	es-14	ef_dora
+es	Nos vemos a mediodía.	lesson_audio_11	es-14	em_santa
+es	A veces leo antes de dormir.	lesson_audio_11	es-15	em_santa
+es	Los niños se visten para ir a la escuela.	lesson_audio_11	es-15	ef_dora
+es	El gato duerme entre los dos sillones.	lesson_audio_11	es-16	em_santa
+es	Las llaves están encima de la mesa.	lesson_audio_11	es-16	ef_dora
+es	Necesitamos limpiar el baño.	lesson_audio_11	es-17	ef_dora
+es	¿Quién va a poner la mesa?	lesson_audio_11	es-17	em_santa
+es	Aquí tiene su cambio.	lesson_audio_11	es-18	ef_dora
+es	Tengo un billete de veinte euros.	lesson_audio_11	es-18	em_santa
+es	Un bocadillo sin cebolla, por favor.	lesson_audio_11	es-19	ef_dora
+es	¿Me trae otra cuchara, por favor?	lesson_audio_11	es-19	em_santa
+es	El probador está a la derecha.	lesson_audio_11	es-20	ef_dora
+es	Quiero cambiar esta falda verde.	lesson_audio_11	es-20	em_santa
+es	El museo queda a dos cuadras.	lesson_audio_11	es-21	em_santa
+es	La entrada está al lado de la panadería.	lesson_audio_11	es-21	ef_dora
+es	Aquí puedes tomar el autobús al centro.	lesson_audio_11	es-22	ef_dora
+es	El último autobús sale a medianoche.	lesson_audio_11	es-22	em_santa
+es	Necesito una toalla más.	lesson_audio_11	es-23	ef_dora
+es	¿Puede llamar a un taxi para mí?	lesson_audio_11	es-23	em_santa
+es	El mercado no abre hoy.	lesson_audio_11	es-24	ef_dora
+es	Mi hermana no sabe nadar.	lesson_audio_11	es-24	em_santa
+es	Mi autobús viene con retraso.	lesson_audio_11	es-25	ef_dora
+es	Te mando la dirección por mensaje.	lesson_audio_11	es-25	em_santa
+es	Brindamos con una copa de vino tinto.	lesson_audio_12	es-26	ef_dora
+es	El florero de vidrio está sobre la cómoda.	lesson_audio_12	es-26	em_santa
+es	La comida casera de este lugar es sabrosa.	lesson_audio_12	es-26	em_santa
+es	Necesito un plato hondo para el caldo.	lesson_audio_12	es-26	em_alex
+es	Almorzamos pulpo asado frente al mar.	lesson_audio_12	es-27	em_santa
+es	La película duró más de dos horas.	lesson_audio_12	es-27	em_alex
+es	Lleva un suéter rojo para la caminata.	lesson_audio_12	es-27	ef_dora
+es	Todavía falta un buen trecho hasta el pueblo.	lesson_audio_12	es-27	em_santa
+es	El equipo ganó el partido en casa.	lesson_audio_12	es-28	em_santa
+es	El árbol del patio da mucha sombra.	lesson_audio_12	es-28	em_alex
+es	La leche fresca está en la nevera.	lesson_audio_12	es-28	ef_dora
+es	La miel natural endulza mejor el té.	lesson_audio_12	es-28	em_santa
+es	El autobús pasa cada quince minutos.	lesson_audio_12	es-29	ef_dora
+es	Este regalo es para mí, ¿verdad?	lesson_audio_12	es-29	em_santa
+es	Trabajo como traductora desde hace años.	lesson_audio_12	es-29	em_santa
+es	¿Cómo llegaste tan rápido al centro?	lesson_audio_12	es-29	em_alex
+es	Lo bueno de vivir aquí es el silencio.	lesson_audio_12	es-30	em_santa
+es	Lo importante es descansar bien esta noche.	lesson_audio_12	es-30	ef_dora
+es	Lo mejor del viaje fue la comida.	lesson_audio_12	es-30	em_santa
+es	Los precios de este barrio son muy altos.	lesson_audio_12	es-30	em_alex
+es	El museo está abierto hasta las siete.	lesson_audio_12	es-31	em_alex
+es	La pared de la sala es verde claro.	lesson_audio_12	es-31	em_santa
+es	Mi abuelo es muy bueno con los nietos.	lesson_audio_12	es-31	ef_dora
+es	Mi vecino es muy atento con todos.	lesson_audio_12	es-31	em_santa
+es	Hablamos por teléfono todos los domingos.	lesson_audio_12	es-32	em_alex
+es	No pude llegar a tiempo por la lluvia.	lesson_audio_12	es-32	em_santa
+es	Para mí, el desayuno es la mejor comida.	lesson_audio_12	es-32	em_santa
+es	Te envié las fotos por correo electrónico.	lesson_audio_12	es-32	ef_dora
+es	La fruta está madura, ¿la guardo en la nevera?	lesson_audio_12	es-33	ef_dora
+es	Le pregunté la hora al conductor.	lesson_audio_12	es-33	em_santa
+es	Necesito la factura, por favor envíamela.	lesson_audio_12	es-33	em_alex
+es	Voy a invitarlos a cenar el sábado.	lesson_audio_12	es-33	em_santa
+es	A Lucas le encantan los días soleados.	lesson_audio_12	es-34	em_santa
+es	A los chicos les hace falta dormir más.	lesson_audio_12	es-34	em_santa
+es	Me duelen los pies de tanto caminar.	lesson_audio_12	es-34	em_alex
+es	Nos interesa visitar el museo histórico.	lesson_audio_12	es-34	ef_dora
+es	En verano anochece mucho más tarde.	lesson_audio_12	es-35	em_alex
+es	Se busca recepcionista con experiencia.	lesson_audio_12	es-35	em_santa
+es	Se me olvidó traer la tarjeta de embarque.	lesson_audio_12	es-35	em_santa
+es	Ya se lo expliqué al gerente esta mañana.	lesson_audio_12	es-35	ef_dora
+es	Aquí en Lima usamos la palabra chompa.	lesson_audio_12	es-36	em_santa
+es	El apartamento está en el cuarto piso.	lesson_audio_12	es-36	em_alex
+es	Llena el tanque del auto antes del viaje.	lesson_audio_12	es-36	em_santa
+es	¿Vosotros vais al concierto esta noche?	lesson_audio_12	es-36	ef_dora
+es	Esta tarde he visto a tu primo.	lesson_audio_12	es-37	em_alex
+es	He puesto las llaves en la mesa.	lesson_audio_12	es-37	em_santa
+es	Todavía no ha llegado el correo de Ana.	lesson_audio_12	es-37	ef_dora
+es	Últimamente no hemos tenido mucho tiempo libre.	lesson_audio_12	es-37	em_santa
+es	Cerré todas las ventanas antes de salir.	lesson_audio_12	es-38	em_alex
+es	Ella vivió tres años en Montevideo.	lesson_audio_12	es-38	ef_dora
+es	Recibimos el paquete esta mañana.	lesson_audio_12	es-38	em_santa
+es	¿Dónde aprendiste a cocinar tan bien?	lesson_audio_12	es-38	em_santa
+es	Anduve veinte minutos hasta la estación.	lesson_audio_12	es-39	em_santa
+es	Ella me dijo la dirección exacta del museo.	lesson_audio_12	es-39	ef_dora
+es	Estuve esperando media hora en la parada.	lesson_audio_12	es-39	em_alex
+es	La reunión fue muy productiva ayer.	lesson_audio_12	es-39	em_santa
+es	A los diez años ya tocaba la guitarra.	lesson_audio_12	es-40	em_alex
+es	La ciudad era mucho más tranquila entonces.	lesson_audio_12	es-40	ef_dora
+es	Llovía mucho cuando salimos del cine.	lesson_audio_12	es-40	em_santa
+es	Mis abuelos cenaban siempre a las ocho.	lesson_audio_12	es-40	em_santa
+es	Cuando abrió la ventana, entró aire fresco.	lesson_audio_12	es-41	em_santa
+es	Cuando llegué a casa, ellos ya dormían.	lesson_audio_12	es-41	ef_dora
+es	Mientras esperaba el vuelo, leí todo el diario.	lesson_audio_12	es-41	em_santa
+es	Tenía mucha prisa porque el autobús ya salía.	lesson_audio_12	es-41	em_alex
+es	Creo que vendrá bastante gente a la charla.	lesson_audio_12	es-42	em_santa
+es	Podrás practicar mucho durante tu estancia.	lesson_audio_12	es-42	em_santa
+es	Saldremos rumbo al aeropuerto al amanecer.	lesson_audio_12	es-42	em_alex
+es	¿Vas a viajar con tu familia en enero?	lesson_audio_12	es-42	ef_dora
+es	El servicio de este hotel es buenísimo.	lesson_audio_12	es-43	em_santa
+es	El tráfico hoy estuvo peor que ayer.	lesson_audio_12	es-43	ef_dora
+es	Esta mesa es igual de cómoda que aquella.	lesson_audio_12	es-43	em_santa
+es	Este camino es más corto pero tiene curvas.	lesson_audio_12	es-43	em_alex
+es	Hay que llegar al menos dos horas antes.	lesson_audio_12	es-44	em_santa
+es	No debes salir sin paraguas hoy.	lesson_audio_12	es-44	em_santa
+es	¿Podría enviarme la confirmación por correo?	lesson_audio_12	es-44	ef_dora
+es	¿Puedo cambiar este billete para mañana?	lesson_audio_12	es-44	em_alex
+es	A veces leo un rato antes de acostarme.	lesson_audio_12	es-45	em_santa
+es	Me quedaré aquí hasta que deje de llover.	lesson_audio_12	es-45	em_alex
+es	Prefiero ir en metro porque es más puntual.	lesson_audio_12	es-45	ef_dora
+es	Salieron sin abrigo a pesar del viento.	lesson_audio_12	es-45	em_santa
+es	El técnico vendrá entre las diez y las doce.	lesson_audio_12	es-46	em_santa
+es	Necesitamos llamar al fontanero con urgencia.	lesson_audio_12	es-46	ef_dora
+es	Se rompió la cerradura de la puerta principal.	lesson_audio_12	es-46	em_santa
+es	¿Dónde se deposita la basura del edificio?	lesson_audio_12	es-46	em_alex
+es	Bebe abundante agua para evitar mareos.	lesson_audio_12	es-47	em_santa
+es	Debes guardar reposo durante dos días.	lesson_audio_12	es-47	em_santa
+es	La farmacia de guardia abre toda la noche.	lesson_audio_12	es-47	em_alex
+es	Tome una pastilla cada ocho horas.	lesson_audio_12	es-47	ef_dora
+es	La jefa aprobó nuestra propuesta de presupuesto.	lesson_audio_12	es-48	em_alex
+es	¿A qué hora comienza la capacitación hoy?	lesson_audio_12	es-48	em_santa
+es	¿Podemos adelantar la reunión media hora?	lesson_audio_12	es-48	ef_dora
+es	¿Quién coordina las tareas del proyecto?	lesson_audio_12	es-48	em_santa
+es	Agradecemos su paciencia ante este inconveniente.	lesson_audio_12	es-49	em_santa
+es	El vuelo sufrió un retraso por mal tiempo.	lesson_audio_12	es-49	ef_dora
+es	Necesito cambiar euros a pesos argentinos.	lesson_audio_12	es-49	em_santa
+es	Por favor, rellene este formulario de reclamo.	lesson_audio_12	es-49	em_alex
+es	Le pedí al camarero un vaso sin hielo.	lesson_audio_12	es-50	ef_dora
+es	Lo bueno de viajar es descubrir nuevas costumbres.	lesson_audio_12	es-50	em_alex
+es	Me parece que esta opción es mucho más práctica.	lesson_audio_12	es-50	em_santa
+es	Nos vemos la semana que viene para charlar.	lesson_audio_12	es-50	em_santa
+es	Buenas tardes.	lesson_original	es-01	ef_dora
+es	Buenos días.	lesson_original	es-01	ef_dora
+es	Hasta mañana.	lesson_original	es-01	ef_dora
+es	¿Cómo estás?	lesson_original	es-01	ef_dora
+es	Ella es mi amiga.	lesson_original	es-02	ef_dora
+es	Me llamo Ana.	lesson_original	es-02	ef_dora
+es	Mucho gusto.	lesson_original	es-02	ef_dora
+es	Soy de Brasil.	lesson_original	es-02	ef_dora
+es	Más despacio, por favor.	lesson_original	es-03	ef_dora
+es	No entiendo.	lesson_original	es-03	ef_dora
+es	¿Puedes repetir?	lesson_original	es-03	ef_dora
+es	¿Qué significa esta palabra?	lesson_original	es-03	ef_dora
+es	La tienda está abierta.	lesson_original	es-04	ef_dora
+es	Quiero dos manzanas.	lesson_original	es-04	ef_dora
+es	Una bolsa, por favor.	lesson_original	es-04	ef_dora
+es	¿Cuánto cuesta el pan?	lesson_original	es-04	ef_dora
+es	Cruza la calle.	lesson_original	es-05	ef_dora
+es	El banco está cerca.	lesson_original	es-05	ef_dora
+es	Gira a la derecha.	lesson_original	es-05	ef_dora
+es	¿Dónde está la farmacia?	lesson_original	es-05	ef_dora
+es	Nos vemos el viernes.	lesson_original	es-06	ef_dora
+es	Tengo una reserva.	lesson_original	es-06	ef_dora
+es	Voy a viajar mañana.	lesson_original	es-06	ef_dora
+es	¿A qué hora sale el tren?	lesson_original	es-06	ef_dora
+es	El chico abre la puerta.	lesson_original	es-07	ef_dora
+es	El hombre lee un libro.	lesson_original	es-07	ef_dora
+es	El robot habla español.	lesson_original	es-07	ef_dora
+es	El zombi camina despacio.	lesson_original	es-07	ef_dora
+es	La mujer escribe una carta.	lesson_original	es-07	ef_dora
+es	La niña dibuja una casa.	lesson_original	es-07	ef_dora
+es	Hola, me llamo Daniela, mi apellido es Méndez con zeta y soy de Montevideo.	listening_session	listen-es-01	ef_dora
+es	La farmacia abre a las ocho y media de la mañana y cierra a las nueve menos cuarto de la noche.	listening_session	listen-es-02	em_alex
+es	Hoy me toca lavar los platos, pero tú puedes sacar la basura antes de las ocho, por favor.	listening_session	listen-es-03	em_santa
+es	Quiero medio kilo de tomates maduros y un paquete de arroz. Aquí tiene un billete de diez euros.	listening_session	listen-es-04	ef_dora
+es	El tren hacia Córdoba sale del andén cuatro con diez minutos de retraso. Hay que cambiar de línea en la estación central.	listening_session	listen-es-05	em_alex
+es	El sábado va a llover mucho, así que vamos a visitar el museo en vez de caminar por la plaza.	listening_session	listen-es-06	em_santa
+es	Después de la reunión en la oficina, brindamos con una copa de jugo y comimos una tarta exquisita.	listening_session	listen-es-07	ef_dora
+es	Quiero adoptar un perro tranquilo, pero mi apartamento tiene un balcón pequeño.	listening_session	listen-es-08	em_alex
+es	Antes del viaje, guarda la leche en la nevera y pon la sal sobre el mostrador junto al puente de madera.	listening_session	listen-es-09	em_santa
+es	Gracias por revisar el texto tan rápido; necesito la versión final para el jueves por correo electrónico.	listening_session	listen-es-10	ef_dora
+es	En esta ciudad un carro nuevo es muy caro, así que prefiero caminar o ir en metro.	listening_session	listen-es-11	em_alex
+es	Mientras caminaba hacia el mercado bajo el sol, empezó a llover fuerte y entré en una librería.	listening_session	listen-es-12	em_santa
+es	El tren es tan rápido como el autobús; sin embargo, el tren resulta más cómodo porque tiene espacio para las maletas.	listening_session	listen-es-13	ef_dora
+es	La calefacción dejó de funcionar anoche, así que el casero enviará al técnico mañana entre las diez y las doce.	listening_session	listen-es-14	em_alex
+es	Como no tienes fiebre, solo debes tomar una pastilla cada ocho horas durante tres días y beber abundante agua.	listening_session	listen-es-15	em_santa
+es	Desde la ventana de nuestra casa se ve el bosque tranquilo, donde está prohibida la caza.	listening_session	listen-es-16	ef_dora
+es	perro	minimal_pair	mp-es-01	ef_dora
+es	carro	minimal_pair	mp-es-02	ef_dora
+es	caza	minimal_pair	mp-es-03	ef_dora
+es	papá	minimal_pair	mp-es-04	ef_dora
+es	está	minimal_pair	mp-es-05	ef_dora
+es	tú	minimal_pair	mp-es-06	ef_dora
+es	él	minimal_pair	mp-es-07	ef_dora
+es	sí	minimal_pair	mp-es-08	ef_dora
+es	té	minimal_pair	mp-es-09	ef_dora
+es	año	minimal_pair	mp-es-10	ef_dora
+es	habló	minimal_pair	mp-es-11	ef_dora
+es	cantó	minimal_pair	mp-es-12	ef_dora
+es	pero	minimal_pair_option	mp-es-01	ef_dora
+es	caro	minimal_pair_option	mp-es-02	ef_dora
+es	casa	minimal_pair_option	mp-es-03	ef_dora
+es	papa	minimal_pair_option	mp-es-04	ef_dora
+es	esta	minimal_pair_option	mp-es-05	ef_dora
+es	tu	minimal_pair_option	mp-es-06	ef_dora
+es	el	minimal_pair_option	mp-es-07	ef_dora
+es	si	minimal_pair_option	mp-es-08	ef_dora
+es	te	minimal_pair_option	mp-es-09	ef_dora
+es	ano	minimal_pair_option	mp-es-10	ef_dora
+es	hablo	minimal_pair_option	mp-es-11	ef_dora
+es	canto	minimal_pair_option	mp-es-12	ef_dora
+es	Hola, me llamo Camila, soy de Brasil y vivo cerca del parque.	speaking_activity	speak-es-01	ef_dora
+es	Mi hermana pequeña estudia español todos los días.	speaking_activity	speak-es-02	em_alex
+es	Me levanto a las seis y media y desayuno antes de salir.	speaking_activity	speak-es-03	em_santa
+es	La cita médica es el próximo jueves a las tres menos cuarto.	speaking_activity	speak-es-04	ef_dora
+es	Las llaves están encima de la mesa, detrás de los libros.	speaking_activity	speak-es-05	em_alex
+es	¿Puedes abrir la ventana mientras yo barro el suelo?	speaking_activity	speak-es-06	em_santa
+es	Quisiera la sopa de verduras y un vaso de agua sin hielo.	speaking_activity	speak-es-07	ef_dora
+es	¿Cuánto cuesta esta camisa y dónde está el probador?	speaking_activity	speak-es-08	em_alex
+es	Sigue recto hasta el semáforo y dobla a la izquierda.	speaking_activity	speak-es-09	em_santa
+es	Tengo una reserva a nombre de Costa para dos noches.	speaking_activity	speak-es-10	ef_dora
+es	¿Quedamos el domingo en vez del sábado por la tarde?	speaking_activity	speak-es-11	em_alex
+es	Trabajo en una oficina grande y tengo una copa de agua.	speaking_activity	speak-es-12	em_santa
+es	Quiero un perro tranquilo, pero el piso es pequeño.	speaking_activity	speak-es-13	ef_dora
+es	El viaje fue largo, pero el puente y el paisaje eran preciosos.	speaking_activity	speak-es-14	em_alex
+es	Gracias por el mensaje; necesito la respuesta para mañana.	speaking_activity	speak-es-15	em_santa
+es	Me encantan las frutas frescas, pero me duelen los pies hoy.	speaking_activity	speak-es-16	ef_dora
+es	En México tomo el carro y en Madrid tomo el coche.	speaking_activity	speak-es-17	em_alex
+es	Ayer hablé con mi jefa y compré los boletos del tren.	speaking_activity	speak-es-18	em_santa
+es	Tuve que ir al médico ayer, pero hoy ya estoy mejor.	speaking_activity	speak-es-19	ef_dora
+es	Mientras yo cocinaba la cena, sonó el timbre de la puerta.	speaking_activity	speak-es-20	em_alex
+es	Este camino es mejor, pero hay que salir más temprano.	speaking_activity	speak-es-21	em_santa
+es	Hay una avería en el baño y necesitamos llamar al fontanero.	speaking_activity	speak-es-22	ef_dora
+es	Tengo fiebre desde ayer y me duele mucho la garganta.	speaking_activity	speak-es-23	em_alex
+es	Ya adjunté el informe mensual y podemos empezar la reunión.	speaking_activity	speak-es-24	em_santa
+es	Diego llegó a Madrid en septiembre para hacer un máster y buscó piso cerca del metro. El primer apartamento le gustó mucho, pero la casera pedía dos meses de fianza y los gastos de calefacción aparte. Al día siguiente, visitó otro piso más pequeño en un barrio tranquilo. Tenía buena luz natural, lavadora y un supermercado en la esquina. Diego firmó el contrato por diez meses y se mudó el lunes.	story_full	story-es-alquiler	ef_dora+em_alex
+es	Marta espera el autobús delante de la biblioteca. En la parada hay un cartel: “Hoy los autobuses paran en la plaza”. Una vecina le dice que la plaza está detrás de la iglesia. Marta cruza la calle. Cuando llega, un autobús sale hacia el centro. El siguiente pasa en diez minutos.	story_full	story-es-bus	ef_dora+em_alex
+es	El domingo pasado, Gabriel salió a caminar por Buenos Aires y dejó el teléfono cargando en casa por error. Al principio se preocupó porque no tenía mapa ni reloj. Sin embargo, preguntó a una señora dónde quedaba el parque y ella le explicó con una sonrisa. Después entró en una librería antigua, charló con el dueño sobre novelas latinoamericanas y volvió a casa antes del anochecer sintiéndose mucho más descansado.	story_full	story-es-ciudad	ef_dora+em_alex
+es	En su primera semana trabajando en una oficina de Bogotá, Paulo quiso ayudar en la cocina del equipo. Su compañera Laura dijo: “Por favor, pásame ese vaso rojo”. Paulo buscó por toda la mesa un florero con flores, porque en portugués la palabra vaso significa florero. Laura sonrió al ver su cara de duda y señaló el vaso de agua junto a la cafetera. Desde ese día, ambos comparten palabras curiosas entre el portugués y el español.	story_full	story-es-entrevista	ef_dora+em_alex
+es	El domingo por la tarde, Elena empezó a toser mucho y le dolía la garganta. Como la clínica del barrio estaba cerrada, fue caminando hasta la farmacia de guardia que queda detrás de la plaza. El farmacéutico le preguntó si tenía fiebre o alergia a algún medicamento. Elena dijo que no tenía fiebre, así que le recomendó unas pastillas suaves y té caliente con miel. Dos días después ya se sentía mucho mejor.	story_full	story-es-medico	ef_dora+em_alex
+es	Cuando Sofía era niña, todos los veranos viajaba en tren al pueblo de sus abuelos. La casa tenía un patio grande con un árbol de naranjas que daba mucha sombra por la tarde. Mientras su abuelo preparaba el almuerzo, Sofía leía historietas debajo del árbol o jugaba con los vecinos del barrio. Aunque han pasado muchos años, cada vez que huele naranjas frescas recuerda aquellas tardes tranquilas sin prisa.	story_full	story-es-recuerdos	ef_dora+em_alex
+es	Ana llega a un hotel el jueves por la noche. Su reserva es para dos noches, pero el recepcionista busca primero el apellido equivocado. Ana dice: “Es a nombre de Costa, con ce”. El recepcionista encuentra la reserva y le entrega la llave de una habitación en el segundo piso. El desayuno está incluido.	story_full	story-es-reserva	ef_dora+em_alex
+es	Sara y Luis van a comer a una terraza. La mesa de fuera está mojada porque ha llovido. Una camarera les da una mesa junto a la puerta, dentro del local. Luis pide una sopa. Sara no quiere cebolla en el bocadillo. Antes de salir, piden la cuenta por separado.	story_full	story-es-restaurante	ef_dora+em_alex
+es	El sábado por la mañana, Clara y su hermano fueron al mercado central para preparar un almuerzo familiar. Primero compraron pescado fresco, limones y cilantro. Luego pasaron por el puesto de frutas, donde el vendedor les dio a probar mangos riquísimos. Cuando llegaron a la caja, Clara notó que había olvidado su billetera en la mochila pequeña del trabajo. Por suerte, su hermano llevaba tarjeta y pagó la compra completa.	story_full	story-es-supermercado	ef_dora+em_alex
+es	Mateo viajaba de Valencia a Sevilla por primera vez. Llegó a la estación con media hora de adelanto y se sentó a leer cerca de la entrada. Diez minutos antes de la salida, miró la pantalla y vio que el andén había cambiado del dos al siete. Como llevaba una maleta pesada, subió rápido por la escalera mecánica y preguntó a un revisor si ese era el tren correcto. Al final ocupó su asiento justo a tiempo.	story_full	story-es-viaje	ef_dora+em_alex
+es	buena luz natural	story_vocab	story-es-alquiler	ef_dora
+es	dos meses de fianza	story_vocab	story-es-alquiler	ef_dora
+es	gastos aparte	story_vocab	story-es-alquiler	ef_dora
+es	delante de	story_vocab	story-es-bus	ef_dora
+es	el siguiente	story_vocab	story-es-bus	ef_dora
+es	hacia el centro	story_vocab	story-es-bus	ef_dora
+es	antes del anochecer	story_vocab	story-es-ciudad	ef_dora
+es	por error	story_vocab	story-es-ciudad	ef_dora
+es	sin embargo	story_vocab	story-es-ciudad	ef_dora
+es	cara de duda	story_vocab	story-es-entrevista	ef_dora
+es	en una oficina	story_vocab	story-es-entrevista	ef_dora
+es	un vaso rojo	story_vocab	story-es-entrevista	ef_dora
+es	farmacia de guardia	story_vocab	story-es-medico	ef_dora
+es	le dolía la garganta	story_vocab	story-es-medico	ef_dora
+es	té con miel	story_vocab	story-es-medico	ef_dora
+es	daba mucha sombra	story_vocab	story-es-recuerdos	ef_dora
+es	sin prisa	story_vocab	story-es-recuerdos	ef_dora
+es	todos los veranos	story_vocab	story-es-recuerdos	ef_dora
+es	a nombre de	story_vocab	story-es-reserva	ef_dora
+es	el apellido equivocado	story_vocab	story-es-reserva	ef_dora
+es	incluido	story_vocab	story-es-reserva	ef_dora
+es	ha llovido	story_vocab	story-es-restaurante	ef_dora
+es	junto a	story_vocab	story-es-restaurante	ef_dora
+es	por separado	story_vocab	story-es-restaurante	ef_dora
+es	les dio a probar	story_vocab	story-es-supermercado	ef_dora
+es	llevaba tarjeta	story_vocab	story-es-supermercado	ef_dora
+es	mercado central	story_vocab	story-es-supermercado	ef_dora
+es	con media hora de adelanto	story_vocab	story-es-viaje	ef_dora
+es	escalera mecánica	story_vocab	story-es-viaje	ef_dora
+es	justo a tiempo	story_vocab	story-es-viaje	ef_dora
+es	Mi apellido es Costa.	vocab_11	es-08	em_alex
+es	Puedes llamarme Dani.	vocab_11	es-08	em_santa
+es	¿Cómo te llamas?	vocab_11	es-08	ef_dora
+es	Ellos son de Chile.	vocab_11	es-09	ef_dora
+es	Somos del mismo barrio.	vocab_11	es-09	em_santa
+es	Yo estoy en la entrada.	vocab_11	es-09	em_alex
+es	Mi hermana mayor vive en Lima.	vocab_11	es-10	ef_dora
+es	Mis abuelos tienen un jardín.	vocab_11	es-10	em_santa
+es	Nuestros primos son de México.	vocab_11	es-10	em_alex
+es	El enfermero trabaja de noche.	vocab_11	es-11	em_alex
+es	La mujer del abrigo rojo es mi jefa.	vocab_11	es-11	em_santa
+es	Mi tía es panadera.	vocab_11	es-11	ef_dora
+es	El código postal termina en cinco.	vocab_11	es-12	em_alex
+es	Escribe tu número de teléfono.	vocab_11	es-12	ef_dora
+es	Vivo en el número veintidós.	vocab_11	es-12	em_santa
+es	Hoy es martes.	vocab_11	es-13	ef_dora
+es	La cita es el ocho de abril.	vocab_11	es-13	em_alex
+es	Mi cumpleaños es en septiembre.	vocab_11	es-13	em_santa
+es	El tren llega a las siete y media.	vocab_11	es-14	em_alex
+es	Es la una de la tarde.	vocab_11	es-14	ef_dora
+es	Son las tres menos cuarto.	vocab_11	es-14	em_santa
+es	Casi siempre voy a pie al trabajo.	vocab_11	es-15	em_santa
+es	Ella se levanta a las seis.	vocab_11	es-15	em_alex
+es	Me ducho antes de desayunar.	vocab_11	es-15	ef_dora
+es	Hay dos sillas en la cocina.	vocab_11	es-16	ef_dora
+es	La toalla está detrás de la puerta.	vocab_11	es-16	em_alex
+es	Tenemos un balcón pequeño.	vocab_11	es-16	em_santa
+es	Abre la ventana, por favor.	vocab_11	es-17	em_santa
+es	Hoy me toca sacar la basura.	vocab_11	es-17	em_alex
+es	¿Puedes lavar los platos?	vocab_11	es-17	ef_dora
+es	Quisiera medio kilo de tomates.	vocab_11	es-18	ef_dora
+es	Solo necesito una botella de aceite.	vocab_11	es-18	em_santa
+es	¿Cuánto cuestan las naranjas?	vocab_11	es-18	em_alex
+es	Quisiera la sopa de verduras.	vocab_11	es-19	em_santa
+es	Una mesa para cuatro, por favor.	vocab_11	es-19	ef_dora
+es	¿El plato lleva queso?	vocab_11	es-19	em_alex
+es	Estos zapatos me quedan grandes.	vocab_11	es-20	em_alex
+es	Me gustaría probarme ese abrigo.	vocab_11	es-20	em_santa
+es	¿Tiene esta camisa en azul?	vocab_11	es-20	ef_dora
+es	Dobla a la izquierda en la esquina.	vocab_11	es-21	em_santa
+es	La biblioteca está enfrente del parque.	vocab_11	es-21	ef_dora
+es	Sigue recto hasta el semáforo.	vocab_11	es-21	em_alex
+es	Bajo en la próxima parada.	vocab_11	es-22	em_santa
+es	El tren sale del andén tres.	vocab_11	es-22	em_alex
+es	Un billete de ida y vuelta, por favor.	vocab_11	es-22	ef_dora
+es	Nos quedamos dos noches.	vocab_11	es-23	em_alex
+es	Tengo una reserva a nombre de Silva.	vocab_11	es-23	ef_dora
+es	¿A qué hora tenemos que dejar la habitación?	vocab_11	es-23	em_santa
+es	No puedo quedarme mucho tiempo.	vocab_11	es-24	em_alex
+es	¿Por qué no vienes con nosotros?	vocab_11	es-24	em_santa
+es	¿Quién llama tan temprano?	vocab_11	es-24	ef_dora
+es	Si llueve, podemos ver una película.	vocab_11	es-25	em_santa
+es	Voy a visitar el museo mañana.	vocab_11	es-25	em_alex
+es	¿Quieres venir a comer con nosotros?	vocab_11	es-25	ef_dora
