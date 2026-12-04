@@ -159,13 +159,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2195.46,
+      "duration_ms": 2178.25,
       "format": "m4a",
-      "bytes": 14795,
-      "rms_dbfs": -19.0,
-      "peak": 0.780973,
+      "bytes": 14507,
+      "rms_dbfs": -18.987,
+      "peak": 0.797162,
       "clipped_samples": 0,
-      "file_sha256": "6a529d7b13ca55ca07bb2c63e37e5bbec9e50c71ca0bced64001e9b8f9d96675"
+      "file_sha256": "f013700b75a1e95424ca11dbd3767ae25f4915d65e67752179bf6720649e3a2c"
     },
     {
       "course": "en",
@@ -178,13 +178,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 1716.21,
+      "duration_ms": 1714.667,
       "format": "m4a",
-      "bytes": 11910,
-      "rms_dbfs": -19.46,
-      "peak": 0.841395,
+      "bytes": 11848,
+      "rms_dbfs": -19.294,
+      "peak": 0.847318,
       "clipped_samples": 0,
-      "file_sha256": "34f6d7a8fe7091916fe4d10918cbeb9c99e7462d0a92b6ae36a1c6207def8af9"
+      "file_sha256": "048011a6fb1bcf0c277bea8dfe4a423bfd47af2c1837da1da1f0f5ce78f08b4f"
     },
     {
       "course": "en",
@@ -197,13 +197,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 3006.79,
+      "duration_ms": 3006.792,
       "format": "m4a",
-      "bytes": 19772,
-      "rms_dbfs": -19.77,
-      "peak": 0.841395,
+      "bytes": 19822,
+      "rms_dbfs": -19.789,
+      "peak": 0.853613,
       "clipped_samples": 0,
-      "file_sha256": "e2bb800983b3e93706c7564f89f9dccef35f5f7bf0ac309df1f799dae8d32d79"
+      "file_sha256": "e614fa09cd302c34b8eb70ea8ed5983277d45651b76714c804370f4707be1cd5"
     },
     {
       "course": "en",
@@ -216,13 +216,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2123.83,
+      "duration_ms": 2123.833,
       "format": "m4a",
-      "bytes": 14328,
-      "rms_dbfs": -19.0,
-      "peak": 0.825368,
+      "bytes": 14306,
+      "rms_dbfs": -19.084,
+      "peak": 0.830779,
       "clipped_samples": 0,
-      "file_sha256": "903e0d2b4972b7ca07779105553aa66cf9dae0d1f2a22363bb023fb14fc4a5ae"
+      "file_sha256": "149451bdbb965b15e0405535fae0587d171f0197ecca3bc95c9ff57b31576f0c"
     },
     {
       "course": "en",
@@ -235,13 +235,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2723.88,
+      "duration_ms": 2723.875,
       "format": "m4a",
-      "bytes": 17880,
-      "rms_dbfs": -20.4,
-      "peak": 0.841395,
+      "bytes": 17929,
+      "rms_dbfs": -20.638,
+      "peak": 0.839274,
       "clipped_samples": 0,
-      "file_sha256": "75c361dac409aeacfc45528c73f56dc3c053943fc934611331d8a26e724f7b08"
+      "file_sha256": "3c62c9697439eead64e5dcee1593958a2269c975d3448ca9ee816ee9743f92b7"
     },
     {
       "course": "en",
@@ -254,13 +254,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2331.29,
+      "duration_ms": 2331.292,
       "format": "m4a",
-      "bytes": 15697,
-      "rms_dbfs": -19.0,
-      "peak": 0.792393,
+      "bytes": 15690,
+      "rms_dbfs": -19.031,
+      "peak": 0.785824,
       "clipped_samples": 0,
-      "file_sha256": "b415950f7e8d49fa6824434b4e42135766a7fe151b328b017de4d9eafad975d8"
+      "file_sha256": "1f459eb76ef053c1c7287a5479974a7c4d8ef656b37379e4ce74a000d6f163a1"
     },
     {
       "course": "en",
@@ -273,13 +273,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 1825.54,
+      "duration_ms": 1825.542,
       "format": "m4a",
-      "bytes": 12433,
-      "rms_dbfs": -19.0,
-      "peak": 0.772902,
+      "bytes": 12455,
+      "rms_dbfs": -19.037,
+      "peak": 0.764359,
       "clipped_samples": 0,
-      "file_sha256": "02ea470cf460793c7465ab95a50f07563420798b077dab98c74010351b6c060b"
+      "file_sha256": "ab990c07cdb0cfb05e443bd37c6940da48b7710144843294b56ab44c3dc4466c"
     },
     {
       "course": "en",
@@ -292,13 +292,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 1976.42,
+      "duration_ms": 1978.292,
       "format": "m4a",
-      "bytes": 13513,
-      "rms_dbfs": -19.8,
-      "peak": 0.841395,
+      "bytes": 13515,
+      "rms_dbfs": -19.607,
+      "peak": 0.81699,
       "clipped_samples": 0,
-      "file_sha256": "f15b4cce11da5447b08c1b55d37987b2dc1587d16dea180756c9656c322f5a57"
+      "file_sha256": "e5c85cb50c367d30aa349b8d84f81028a3d411f462df22f6f35deef364d3f19b"
     },
     {
       "course": "en",
@@ -311,13 +311,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2794.38,
+      "duration_ms": 2794.292,
       "format": "m4a",
-      "bytes": 18504,
-      "rms_dbfs": -19.0,
-      "peak": 0.705371,
+      "bytes": 18530,
+      "rms_dbfs": -19.016,
+      "peak": 0.713196,
       "clipped_samples": 0,
-      "file_sha256": "4580258c1514749feefbc411d998145e7e3c6d4c0e7900166008782691dd92b8"
+      "file_sha256": "f8d1c1cb7299a56f59abb572f2398f9aa9e15f1434f8c3240c530db286fe3047"
     },
     {
       "course": "en",
@@ -330,13 +330,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2288.29,
+      "duration_ms": 2286.583,
       "format": "m4a",
-      "bytes": 15280,
-      "rms_dbfs": -19.27,
-      "peak": 0.841395,
+      "bytes": 15333,
+      "rms_dbfs": -19.267,
+      "peak": 0.854573,
       "clipped_samples": 0,
-      "file_sha256": "48488d1107a733657ff4ed394b8dfe7b85eae1494b4729b9004f3114ee810a3a"
+      "file_sha256": "dbd5c14e13a4883f4647bbbb3d5a1171252b9ba1361fe44d75773121bb4223f3"
     },
     {
       "course": "en",
@@ -349,13 +349,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 3190.96,
+      "duration_ms": 3194.292,
       "format": "m4a",
-      "bytes": 21366,
-      "rms_dbfs": -20.84,
-      "peak": 0.841395,
+      "bytes": 20953,
+      "rms_dbfs": -21.235,
+      "peak": 0.858821,
       "clipped_samples": 0,
-      "file_sha256": "e0efed5c3a92b92edcac202199cd3af375565c0d39b4ba98d992fe6e4c4b30b3"
+      "file_sha256": "0f3646e6d4b6fb81e13de9482d0062048604385d9868fd5caac52028376a4fbf"
     },
     {
       "course": "en",
@@ -368,13 +368,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 3166.58,
+      "duration_ms": 3166.292,
       "format": "m4a",
-      "bytes": 20549,
-      "rms_dbfs": -19.0,
-      "peak": 0.830315,
+      "bytes": 20625,
+      "rms_dbfs": -18.97,
+      "peak": 0.843011,
       "clipped_samples": 0,
-      "file_sha256": "fefdc8514797bb8c98009dc633dff975f42ec9bc94bd72aa4ce83fa07f344ab1"
+      "file_sha256": "6412784d4d9c7765ae85caf5100a520d1959d1652244ea471fc2cb017cec30cb"
     },
     {
       "course": "en",
@@ -444,13 +444,13 @@
       "model": "hexgrad/Kokoro-82M",
       "license": "Apache-2.0",
       "sample_rate": 24000,
-      "duration_ms": 2694.62,
+      "duration_ms": 2694.583,
       "format": "m4a",
-      "bytes": 17835,
-      "rms_dbfs": -19.0,
-      "peak": 0.715085,
+      "bytes": 17737,
+      "rms_dbfs": -19.016,
+      "peak": 0.714602,
       "clipped_samples": 0,
-      "file_sha256": "0b3d2f60acb12d6631ef2e56e65bd2d90a5c2dd7c48e1bdafeda9177a47b2c42"
+      "file_sha256": "38a7e7f58db6bbc7faa016a1e1ab9d45a6ac6b9a4ab5b9adae4d00f4e4bda30c"
     },
     {
       "course": "en",

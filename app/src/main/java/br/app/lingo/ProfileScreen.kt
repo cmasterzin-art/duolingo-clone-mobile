@@ -321,7 +321,7 @@ fun ProfileScreen(db: SQLiteDatabase, date: LocalDate, theme: String, setTheme: 
         }
 
         Text(
-            text = "Lingo Mobile 1.3 · Organização pessoal. Para orientação nutricional individual, consulte um profissional.",
+            text = "Lingo Mobile 1.3.1 · Organização pessoal. Para orientação nutricional individual, consulte um profissional.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

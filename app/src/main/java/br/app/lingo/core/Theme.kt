@@ -13,11 +13,15 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.app.lingo.R
 
 @Immutable
 data class LingoSemanticColors(
@@ -200,39 +204,56 @@ private val nightScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
+@OptIn(ExperimentalTextApi::class)
+private val lingoTitleFont = FontFamily(
+    Font(
+        R.font.nunito_variable,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight))
+    ),
+    Font(
+        R.font.nunito_variable,
+        weight = FontWeight.ExtraBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.ExtraBold.weight))
+    )
+)
+
 private val lingoTypography = Typography(
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = lingoTitleFont,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 36.sp,
         letterSpacing = (-0.8).sp,
         lineHeight = 42.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = lingoTitleFont,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 29.sp,
         letterSpacing = (-0.5).sp,
         lineHeight = 34.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = lingoTitleFont,
         fontWeight = FontWeight.Bold,
         fontSize = 23.sp,
         lineHeight = 29.sp
     ),
     titleLarge = TextStyle(
+        fontFamily = lingoTitleFont,
         fontWeight = FontWeight.Bold,
         fontSize = 21.sp,
         lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = lingoTitleFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 22.sp
     ),
     titleSmall = TextStyle(
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = lingoTitleFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
@@ -252,7 +273,8 @@ private val lingoTypography = Typography(
         lineHeight = 17.sp
     ),
     labelLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = lingoTitleFont,
+        fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 19.sp
     ),

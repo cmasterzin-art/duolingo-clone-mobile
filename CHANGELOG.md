@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.3.1
+
+- Idiomas com trilha central sinuosa, nós maiores e detalhes da lição sob toque.
+- Alimentação com refeições à frente, registro rápido e detalhes nutricionais em uma tela própria.
+- Tipografia arredondada e refinamento das poses e microanimações do mascote.
+
 ## 1.3
 
 - Identidade ameixa e âmbar, tema escuro, botões com profundidade e cachorrinho vetorial com dez poses.

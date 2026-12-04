@@ -5,12 +5,17 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import br.app.lingo.core.LingoBadge
+import br.app.lingo.core.LingoCard
+import br.app.lingo.core.LingoTone
 import br.app.lingo.domain.nutrition.*
 import java.util.UUID
 
@@ -26,22 +31,39 @@ private data class RecipeLine(
 private data class EditRecipe(val recipe: CustomRecipe? = null, val template: Meal? = null)
 private fun rowKey() = UUID.randomUUID().toString().replace("-", "").take(12)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecipeLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Unit, onUse: ((Meal) -> Unit)? = null) {
     val book = remember(db) { RecipeBook(db) }
     val planner = remember(db) { PlannerState(db) }
     val measureStore = remember(db) { PersonalMeasureStore(db) }
     var revision by remember { mutableIntStateOf(0) }
-    val recipes = remember(book, revision) { book.all() }
-    val recipePrefs = remember(planner, revision) { planner.preferences().recipes }
+    val library = nutritionQuery(book, planner, revision = revision) { book.all() to planner.preferences().recipes }
+    if (library == null) {
+        NutritionLoading()
+        return
+    }
+    val (recipes, recipePrefs) = library
     var query by rememberSaveable { mutableStateOf("") }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var edit by remember { mutableStateOf<EditRecipe?>(null) }
+    var details by remember { mutableStateOf<CustomRecipe?>(null) }
     var templates by rememberSaveable { mutableStateOf(false) }
     var templateType by rememberSaveable { mutableStateOf("breakfast") }
     var use by remember { mutableStateOf<List<Meal>?>(null) }
-    BackHandler(enabled = edit != null || templates) {
-        if (edit != null) edit = null else templates = false
+    BackHandler(enabled = edit != null || details != null || templates) {
+        when {
+            edit != null -> edit = null
+            details != null -> details = null
+            else -> templates = false
+        }
+    }
+    details?.let { recipe ->
+        MealDetails(recipe.defaultMeal(), onBack = { details = null }, actionLabel = "Editar receita") {
+            details = null
+            edit = EditRecipe(recipe = recipe)
+        }
+        return
     }
     val selection = edit
     if (selection != null) {
@@ -75,8 +97,8 @@ fun RecipeLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Unit, onU
             item {
                 PageHeader("Minhas receitas", onBack)
                 LocalFoodField(query, { query = it }, "Buscar receita")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { edit = EditRecipe() }) { Text("Nova receita") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NutritionAction("Nova receita", onClick = { edit = EditRecipe() })
                     OutlinedButton(onClick = { templates = true }) { Text("Duplicar modelo") }
                     FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("Favoritas") })
                 }
@@ -87,24 +109,39 @@ fun RecipeLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Unit, onU
             }
             items(filtered, key = { it.id }) { recipe ->
                 val isFavorite = recipePrefs[recipe.id] == RecipePreference.FAVORITE
-                Column {
-                    Text(recipe.name, style = MaterialTheme.typography.titleLarge)
-                    Text(summaryLine(Nutrition.totals(recipe.defaultMeal().ingredients)))
-                    val perServing = recipe.servingMass()?.let { " • ~${grams(it)} g/porção" }.orEmpty()
-                    Text("${categoryNames.getValue(recipe.category)} • ${grams(recipe.yieldGrams)} g prontos$perServing",
-                        style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = { edit = EditRecipe(recipe = recipe) }) { Text("Editar") }
-                        TextButton(onClick = {
-                            planner.saveRecipe(
-                                recipe.defaultMeal(),
-                                if (isFavorite) null else RecipePreference.FAVORITE
-                            )
-                            revision++
-                        }) { Text(if (isFavorite) "Favorita ★" else "Favoritar") }
-                        if (onUse != null) TextButton(onClick = { use = recipe.variants() }) { Text("Planejar") }
+                LingoCard(onClick = { details = recipe }, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NutritionMark(mealSymbol(recipe.category), size = 36.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(recipe.name, style = MaterialTheme.typography.titleMedium)
+                            Text(categoryNames.getValue(recipe.category), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (isFavorite) LingoBadge("Favorita", tone = LingoTone.Accent)
+                        Box {
+                            var showActions by remember { mutableStateOf(false) }
+                            IconButton(onClick = { showActions = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${recipe.name}")
+                            }
+                            DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                                DropdownMenuItem(text = { Text("Editar receita") }, onClick = {
+                                    showActions = false
+                                    edit = EditRecipe(recipe = recipe)
+                                })
+                                DropdownMenuItem(
+                                    text = { Text(if (isFavorite) "Remover dos favoritos" else "Favoritar") },
+                                    onClick = {
+                                        showActions = false
+                                        planner.saveRecipe(recipe.defaultMeal(), if (isFavorite) null else RecipePreference.FAVORITE)
+                                        revision++
+                                    }
+                                )
+                                if (onUse != null) DropdownMenuItem(text = { Text("Planejar") }, onClick = {
+                                    showActions = false
+                                    use = recipe.variants()
+                                })
+                            }
+                        }
                     }
-                    HorizontalDivider()
                 }
             }
             if (filtered.isEmpty()) item { Text(if (query.isBlank() && !favoritesOnly) "Suas receitas salvas aparecem aqui." else "Nenhuma receita encontrada.") }

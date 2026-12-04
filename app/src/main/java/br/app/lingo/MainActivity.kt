@@ -86,8 +86,9 @@ private fun LingoApp(db: SQLiteDatabase, window: android.view.Window) {
 
     fun show(route: String) {
         nav.navigate(route) {
-            popUpTo(nav.graph.findStartDestination().id) { saveState = false }
+            popUpTo(nav.graph.findStartDestination().id) { saveState = current in learningRoutes }
             launchSingleTop = true
+            restoreState = route == "learning"
         }
     }
 

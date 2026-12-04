@@ -41,15 +41,21 @@ internal fun datePicker(context: Context, initial: LocalDate, onPick: (LocalDate
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlannerWeek(diary: MealDiary, start: LocalDate, onWeek: (LocalDate) -> Unit,
-    onBack: () -> Unit, onOpenDay: (LocalDate) -> Unit, onShopping: () -> Unit) {
+    onOpenDay: (LocalDate) -> Unit, onShopping: () -> Unit, onPreferences: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var result by remember(start) { mutableStateOf<String?>(null) }
-    val days = remember(start, revision) { diary.history(start, start.plusDays(6)) }
+    val loaded = nutritionQuery(diary, start, revision = revision) {
+        diary.history(start, start.plusDays(6)) to diary.weekTemplates()
+    }
+    if (loaded == null) {
+        NutritionLoading()
+        return
+    }
+    val (days, templates) = loaded
     val context = LocalContext.current
     var copy by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     var saveTemplateDialog by remember { mutableStateOf(false) }
     var applyTemplateDialog by remember { mutableStateOf(false) }
-    val templates = remember(revision) { diary.weekTemplates() }
     if (saveTemplateDialog) {
         var templateName by remember { mutableStateOf("") }
         AlertDialog(
@@ -135,7 +141,7 @@ internal fun PlannerWeek(diary: MealDiary, start: LocalDate, onWeek: (LocalDate)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "header") {
-            PageHeader("Planejamento semanal", onBack)
+            LingoSectionHeader(title = "Planejamento semanal")
             PeriodStepper(start, start.plusDays(6), { onWeek(start.minusWeeks(1)) }, { onWeek(start.plusWeeks(1)) })
         }
         item(key = "week-actions") {
@@ -171,6 +177,7 @@ internal fun PlannerWeek(diary: MealDiary, start: LocalDate, onWeek: (LocalDate)
                         Text("Modelos (${templates.size})")
                     }
                 }
+                TextButton(onClick = onPreferences) { Text("Despensa e preferências") }
                 result?.let { LingoFeedbackBanner(message = it) }
             }
         }
@@ -231,17 +238,21 @@ internal fun PeriodStepper(start: LocalDate, end: LocalDate, onPrevious: () -> U
 @Composable
 internal fun PlannerPreferenceScreen(diary: MealDiary, foods: List<Food>, onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
-    val preferences = remember(revision) { diary.preferences() }
+    val preferences = nutritionQuery(diary, revision = revision) { diary.preferences() }
     var group by rememberSaveable { mutableStateOf("foods") }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("breakfast") }
     var chooseCategory by remember { mutableStateOf(false) }
-    val meals = remember(diary, category, revision) { diary.options(category) }
+    val meals = if (group == "recipes") nutritionQuery(diary, category, revision = revision) { diary.options(category) }.orEmpty() else emptyList()
+    if (preferences == null) {
+        NutritionLoading()
+        return
+    }
     val filter = query.trim()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            PageHeader("Preferências de sorteio", onBack)
+            PageHeader("Despensa e preferências", onBack)
             Text("Ingredientes indisponíveis e receitas excluídas ficam fora do sorteio. Favoritos e ingredientes disponíveis ganham prioridade.",
                 style = MaterialTheme.typography.bodySmall)
             SettingSwitch("Preferir maior variedade", preferences.settings.preferVariety) {
@@ -253,7 +264,7 @@ internal fun PlannerPreferenceScreen(diary: MealDiary, foods: List<Food>, onBack
                 revision++
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(group == "foods", { group = "foods"; query = "" }, { Text("Ingredientes") })
+                FilterChip(group == "foods", { group = "foods"; query = "" }, { Text("Despensa") })
                 FilterChip(group == "recipes", { group = "recipes"; query = "" }, { Text("Receitas") })
             }
             if (group == "recipes") Box {
@@ -334,7 +345,11 @@ private fun <T> PreferenceRow(label: String, selection: String, choices: List<Pa
 @Composable
 internal fun ShoppingScreen(shop: PlannerShopping, start: LocalDate, onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
-    val lines = remember(start, revision) { shop.list(start) }
+    val lines = nutritionQuery(shop, start, revision = revision) { shop.list(start) }
+    if (lines == null) {
+        NutritionLoading()
+        return
+    }
     var editing by remember { mutableStateOf<ShoppingLine?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var delete by remember { mutableStateOf<ShoppingLine?>(null) }

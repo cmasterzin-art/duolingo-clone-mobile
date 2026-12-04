@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -51,9 +52,9 @@ internal fun StudyScreen(
     nextTitle: String?,
     onNext: () -> Unit,
     grade: (Boolean) -> Unit,
+    gradeResult: (GradeResult) -> Unit,
     advance: () -> Unit,
-    back: () -> Unit,
-    onGradeResult: ((GradeResult) -> Unit)? = null
+    back: () -> Unit
 ) {
     val exercise = session.exercise
     val title = session.lessonId?.let(lessonsById::get)?.title ?: when (session.mode) {
@@ -80,8 +81,7 @@ internal fun StudyScreen(
         focus.clearFocus()
         val result = PedagogicalGrader.grade(exercise, answer)
         lastResult = result
-        onGradeResult?.invoke(result)
-        grade(result.accepted)
+        gradeResult(result)
     }
 
     val instruction = when (exercise.kind) {
@@ -106,24 +106,28 @@ internal fun StudyScreen(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(onClick = back, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Voltar à trilha", modifier = Modifier.padding(start = 7.dp))
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            LingoBadge("Exercício ${session.position + 1} de ${session.ids.size}", tone = LingoTone.Info)
+            IconButton(onClick = back) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar à trilha")
+            }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(
+                "${session.position + 1} de ${session.ids.size}",
+                modifier = Modifier.semantics { contentDescription = "Exercício ${session.position + 1} de ${session.ids.size}" },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         val answered = session.position + if (feedback == null) 0 else 1
         LingoProgress(answered.toFloat() / session.ids.size, Modifier.fillMaxWidth())
         Text(
             instruction,
             modifier = Modifier.semantics { heading() }.padding(top = 6.dp),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.ExtraBold
         )
 
@@ -433,7 +437,9 @@ private fun LessonPrompt(text: String, pose: PuppyPose = PuppyPose.STUDY) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        LingoPuppy(pose = pose, modifier = Modifier.size(67.dp))
+        if (LocalDensity.current.fontScale < 1.5f) {
+            LingoPuppy(pose = pose, modifier = Modifier.size(58.dp))
+        }
         Surface(
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.primaryContainer,

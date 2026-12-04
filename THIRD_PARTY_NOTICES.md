@@ -1,5 +1,7 @@
 # Créditos e fontes de terceiros
 
+- **Nunito.** Fonte de Vernon Adams, Cyreal e Jacques Le Bailly, distribuída sob a **SIL Open Font License 1.1**. O arquivo variável original está em `app/src/main/res/font/nunito_variable.ttf`. A licença e o aviso de direitos autorais acompanham o APK em `app/src/main/assets/licenses/nunito/OFL.txt`. [Fonte e licença no commit de origem](https://github.com/googlefonts/nunito/tree/8c6a9bb9732545b9ed53f29ec5e1ab0ff53c4e6f)
+
 - **FSRS.** A implementação usa componentes MIT de `bee-fsrs` e `py-fsrs`. Os avisos originais acompanham o APK em `app/src/main/assets/licenses/fsrs/`. [Motor, versões e vetores](docs/MEMORY_ENGINE_1.1.md)
 - **Kokoro-82M.** Modelo neural de síntese de voz (`hexgrad/Kokoro-82M`, código `kokoro` 0.9.4) sob licença **Apache-2.0**, utilizado exclusivamente no desenvolvimento para pré-gerar os 1.093 clipes `.m4a` embarcados. A licença integral acompanha o APK em `app/src/main/assets/licenses/kokoro/LICENSE-Apache-2.0.txt`. [Repositório](https://huggingface.co/hexgrad/Kokoro-82M) · [Licença Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - **eSpeak NG 1.52.0.** Ferramenta GPL-3.0-or-later usada na versão 1.1 para sintetizar os WAVs legados (substituídos na 1.2 pelos clipes Kokoro M4A). [Versão e licença](https://github.com/espeak-ng/espeak-ng/releases/tag/1.52.0)

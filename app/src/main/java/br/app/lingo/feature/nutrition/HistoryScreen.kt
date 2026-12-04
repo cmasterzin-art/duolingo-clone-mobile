@@ -27,12 +27,15 @@ import br.app.lingo.domain.nutrition.ExtendedNutrient
 import br.app.lingo.domain.nutrition.Nutrition
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HistoryScreen(diary: MealDiary, initial: LocalDate, onBack: () -> Unit, onDay: (LocalDate) -> Unit) {
+internal fun HistoryScreen(
+    diary: MealDiary,
+    initial: LocalDate,
+    onDay: (LocalDate) -> Unit,
+    onRecord: (LocalDate, String) -> Unit
+) {
     var cursor by rememberSaveable { mutableStateOf(initial.toString()) }
     var period by rememberSaveable { mutableStateOf("week") }
     val date = LocalDate.parse(cursor)
@@ -47,7 +50,11 @@ internal fun HistoryScreen(diary: MealDiary, initial: LocalDate, onBack: () -> U
         "week" -> first.plusDays(6)
         else -> date
     }
-    val days = remember(first, last) { diary.history(first, last) }
+    val days = nutritionQuery(diary, first, last) { diary.history(first, last) }
+    if (days == null) {
+        NutritionLoading()
+        return
+    }
     val summary = remember(days) { historySummary(days) }
     val context = LocalContext.current
     var exportStatus by remember { mutableStateOf<String?>(null) }
@@ -83,7 +90,7 @@ internal fun HistoryScreen(diary: MealDiary, initial: LocalDate, onBack: () -> U
         verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.md)
     ) {
         item(key = "header") {
-            PageHeader("Histórico nutricional", onBack)
+            LingoSectionHeader(title = "Histórico nutricional")
             LingoCard(containerColor = LingoTokens.colors.surfaceCard) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("day" to "Dia", "week" to "Semana", "month" to "Mês").forEach { (id, label) ->
@@ -139,7 +146,7 @@ internal fun HistoryScreen(diary: MealDiary, initial: LocalDate, onBack: () -> U
             }
         }
         items(days.reversed(), key = { it.date.toString() }) { day ->
-            HistoryRow(day, largestKnownEnergy, { onDay(day.date) })
+            HistoryRow(day, largestKnownEnergy, { onDay(day.date) }, { onRecord(day.date, it) })
         }
     }
 }
@@ -176,7 +183,7 @@ private fun HistoryPeriodTotals(summary: HistorySummary, days: List<HistoryDay>)
 }
 
 @Composable
-private fun HistoryRow(day: HistoryDay, max: Double, onOpen: () -> Unit) {
+private fun HistoryRow(day: HistoryDay, max: Double, onOpen: () -> Unit, onRecord: (String) -> Unit) {
     val dated = day.date.format(dateFormat).replaceFirstChar { it.uppercase(pt) }
     val state = when {
         day.complete -> "Dia completo"
@@ -189,7 +196,6 @@ private fun HistoryRow(day: HistoryDay, max: Double, onOpen: () -> Unit) {
         else -> LingoTone.Neutral
     }
     val totals = remember(day) { if (day.recorded) consumedTotals(day.meals) else null }
-    val timeFormat = remember { DateTimeFormatter.ofPattern("HH:mm", pt) }
     LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NutritionMark(NutritionSymbol.HISTORY)
@@ -211,8 +217,10 @@ private fun HistoryRow(day: HistoryDay, max: Double, onOpen: () -> Unit) {
             }
             day.meals.forEach { row ->
                 row.consumed?.let { meal ->
-                    val time = row.recordedAt?.let { ZonedDateTime.parse(it).format(timeFormat) }.orEmpty()
-                    Text(("$time ${meal.name}").trim(), style = MaterialTheme.typography.bodyMedium)
+                    val time = nutritionTime(row.recordedAt).orEmpty()
+                    TextButton(onClick = { onRecord(row.category) }) {
+                        Text(("$time ${meal.name}").trim(), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }

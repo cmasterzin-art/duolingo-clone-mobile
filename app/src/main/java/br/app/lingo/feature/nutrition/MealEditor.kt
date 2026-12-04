@@ -26,7 +26,15 @@ internal fun WeightInput(value: String, onValueChange: (String) -> Unit, label: 
 }
 
 @Composable
-internal fun MealDetails(meal: Meal, onBack: () -> Unit, choose: Boolean = false, onUse: () -> Unit) {
+internal fun MealDetails(
+    meal: Meal,
+    onBack: () -> Unit,
+    choose: Boolean = false,
+    canEdit: Boolean = true,
+    actionLabel: String? = null,
+    onCompare: (() -> Unit)? = null,
+    onUse: () -> Unit
+) {
     var detail by remember { mutableStateOf<Food?>(null) }
     var showAllExtended by remember { mutableStateOf(false) }
     detail?.let { FoodInfoDialog(it, { detail = null }) }
@@ -53,7 +61,8 @@ internal fun MealDetails(meal: Meal, onBack: () -> Unit, choose: Boolean = false
             Text(summaryLine(Nutrition.totals(meal.ingredients)))
             AvailableCarbs(meal.ingredients)
             ExtendedNutrientsPreview(meal.ingredients, showAllExtended) { showAllExtended = !showAllExtended }
-            Button(onClick = onUse) { Text(if (choose) "Planejar esta refeição" else "Editar esta ficha") }
+            if (canEdit) NutritionAction(actionLabel ?: if (choose) "Planejar esta refeição" else "Ajustar porções", onClick = onUse)
+            if (onCompare != null) TextButton(onClick = onCompare) { Text("Comparar ingredientes") }
         }
     }
 }
@@ -88,13 +97,18 @@ internal fun ExtendedNutrientsPreview(
     }
 }
 
-private data class EditLine(val key: String, val food: Food, val mass: String)
+private data class EditLine(
+    val key: String,
+    val food: Food,
+    val mass: String,
+    val measure: MeasureOption? = null
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, date: LocalDate,
     onBack: () -> Unit, onSave: (Meal) -> Unit, options: List<Meal> = Catalog.options(initial.category),
-    personalMeasures: PersonalMeasureStore? = null) {
+    personalMeasures: PersonalMeasureStore? = null, isCorrection: Boolean = false) {
     var base by remember(initial) { mutableStateOf(initial) }
     var variantPicker by remember { mutableStateOf(false) }
     if (variantPicker) {
@@ -115,9 +129,12 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
         var picker by remember { mutableStateOf<String?>(null) }
         var detail by remember { mutableStateOf<Food?>(null) }
         var measure by remember { mutableStateOf<String?>(null) }
+        var manualMeasure by remember { mutableStateOf<String?>(null) }
+        var editQuantity by remember { mutableStateOf<String?>(null) }
         var validation by remember { mutableStateOf<String?>(null) }
         var showTapioca by remember { mutableStateOf(false) }
         var showCoagem by remember { mutableStateOf(false) }
+        var showNutrients by remember { mutableStateOf(false) }
         var showAllExtended by remember { mutableStateOf(false) }
         val tapiocaIndex = lines.indexOfFirst { it.food.id == "TAPIOCA" }
         val juiceId = base.drinkId ?: base.id
@@ -171,20 +188,49 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
             if (idx >= 0) lines[idx] = transform(lines[idx])
         }
         detail?.let { FoodInfoDialog(it, { detail = null }) }
-        measure?.let { k ->
-            val item = lines.firstOrNull { it.key == k }
-            if (item != null) MeasureDialog(
-                food = item.food,
-                personalMeasures = personalMeasures?.forFood(item.food.id).orEmpty(),
-                onBack = { measure = null }
-            ) { grams ->
-                update(k) { it.copy(mass = decimalInput(grams)) }; measure = null
+        (measure ?: manualMeasure)?.let { target ->
+            val current = lines.firstOrNull { it.key == target }
+            if (current != null) {
+                val calibrated = nutritionQuery(personalMeasures, current.food.id) {
+                    personalMeasures?.forFood(current.food.id).orEmpty()
+                }.orEmpty()
+                if (measure != null) {
+                    PortionUnitDialog(
+                        food = current.food,
+                        selected = current.measure,
+                        measures = remember(current.food.id, calibrated) { buildMeasureOptions(current.food.id, calibrated) },
+                        onDismiss = { measure = null },
+                        onManual = { measure = null; manualMeasure = target },
+                        onSelect = { option -> update(target) { it.copy(measure = option) }; measure = null }
+                    )
+                } else MeasureDialog(
+                    food = current.food,
+                    personalMeasures = calibrated,
+                    onBack = { manualMeasure = null }
+                ) { grams ->
+                    update(target) { it.copy(mass = decimalInput(grams), measure = null) }
+                    manualMeasure = null
+                }
+            }
+        }
+        editQuantity?.let { target ->
+            lines.firstOrNull { it.key == target }?.let { line ->
+                PortionValueDialog(
+                    food = line.food,
+                    mass = number(line.mass) ?: 0.0,
+                    measure = line.measure,
+                    onDismiss = { editQuantity = null },
+                    onSave = { mass ->
+                        update(target) { it.copy(mass = decimalInput(mass)) }
+                        editQuantity = null
+                    }
+                )
             }
         }
         picker?.let { target ->
             FoodPicker(foods, { picker = null }) { food ->
                 if (target == "add") lines.add(EditLine(UUID.randomUUID().toString(), food, ""))
-                else update(target) { it.copy(food = food) }
+                else update(target) { it.copy(food = food, measure = null) }
                 picker = null
             }
         }
@@ -207,7 +253,14 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
             verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.md)
         ) {
             item(key = "header") {
-                PageHeader(if (isRecord) "Confirmar o consumo" else "Editar planejamento", onBack)
+                PageHeader(
+                    when {
+                        isCorrection -> "Corrigir consumo"
+                        isRecord -> "Ajustar consumo"
+                        else -> "Editar planejamento"
+                    },
+                    onBack
+                )
                 LingoCard(containerColor = LingoTokens.colors.surfaceCard) {
                     LingoSectionHeader(
                         title = base.name,
@@ -224,22 +277,17 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
                 LingoSectionHeader(title = "Ingredientes da receita")
             }
             itemsIndexed(lines, key = { _, item -> item.key }) { _, line ->
-                LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                    Text(line.food.name, style = MaterialTheme.typography.titleSmall)
-                    WeightInput(line.mass, { s -> update(line.key) { it.copy(mass = s) } }, "Peso comestível (g)")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        var menu by remember { mutableStateOf(false) }
-                        TextButton(onClick = { picker = line.key }) { Text("Substituir") }
-                        TextButton(onClick = { lines.removeAll { it.key == line.key } }) { Text("Remover") }
-                        Box {
-                            TextButton(onClick = { menu = true }) { Text("Mais ▾") }
-                            DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(text = { Text("Ver fonte e composição") }, onClick = { menu = false; detail = line.food })
-                                DropdownMenuItem(text = { Text("Usar medida equivalente") }, onClick = { menu = false; measure = line.key })
-                            }
-                        }
-                    }
-                }
+                PortionIngredientRow(
+                    food = line.food,
+                    mass = number(line.mass) ?: 0.0,
+                    measure = line.measure,
+                    onMass = { mass -> update(line.key) { it.copy(mass = decimalInput(mass)) } },
+                    onEditMass = { editQuantity = line.key },
+                    onMeasure = { measure = line.key },
+                    onReplace = { picker = line.key },
+                    onRemove = { lines.removeAll { it.key == line.key } },
+                    onInspect = { detail = line.food }
+                )
             }
             item {
                 OutlinedButton(onClick = { picker = "add" }) { Text("Adicionar ingrediente") }
@@ -250,7 +298,13 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
             item(key = "serving") {
                 LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     LingoSectionHeader(title = "Preparo e porção")
-                    OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Preparo efetivo") })
+                    var showPreparation by remember { mutableStateOf(false) }
+                    TextButton(onClick = { showPreparation = !showPreparation }) {
+                        Text(if (showPreparation) "Ocultar preparo" else "Editar preparo")
+                    }
+                    if (showPreparation) {
+                        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Preparo efetivo") })
+                    }
                     WeightInput(yield, { yield = it }, "Rendimento total pronto (g)")
                     WeightInput(serving, { serving = it }, "Porção ${if (isRecord) "consumida" else "planejada"} (g)")
                     Text("Deixe a porção em branco para usar a receita inteira.", style = MaterialTheme.typography.bodySmall)
@@ -262,11 +316,16 @@ internal fun MealEditor(initial: Meal, foods: List<Food>, isRecord: Boolean, dat
                     if (draft != null) {
                         Text(summaryLine(Nutrition.totals(draft.ingredients)))
                         AvailableCarbs(draft.ingredients)
-                        ExtendedNutrientsPreview(draft.ingredients, showAllExtended) { showAllExtended = !showAllExtended }
+                        TextButton(onClick = { showNutrients = !showNutrients }) {
+                            Text(if (showNutrients) "Ocultar composição detalhada" else "Ver composição detalhada")
+                        }
+                        if (showNutrients) {
+                            ExtendedNutrientsPreview(draft.ingredients, showAllExtended) { showAllExtended = !showAllExtended }
+                        }
                     } else Text("Preencha os pesos para calcular.")
                     validation?.let { LingoFeedbackBanner(message = it, tone = LingoTone.Error) }
                     NutritionAction(
-                        label = if (isRecord) "Salvar consumo" else "Salvar planejamento",
+                        label = if (isCorrection) "Salvar correção" else if (isRecord) "Salvar consumo" else "Salvar planejamento",
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             if (draft == null) validation = "Informe pesos válidos, rendimento positivo e pelo menos um ingrediente."

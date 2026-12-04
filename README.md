@@ -1,4 +1,4 @@
-# Lingo Mobile 1.3
+# Lingo Mobile 1.3.1
 
 Caderno Android offline para estudar inglês e espanhol em português e organizar refeições. Cursos, catálogo nutricional, medidas caseiras, áudios neurais embarcados e cálculos funcionam desde a primeira abertura sem internet.
 
@@ -20,11 +20,13 @@ O APK é gravado em `app\build\outputs\apk\debug\app-debug.apk` e requer Android
 
 ## Atualizar, fazer backup e exportar CSV
 
-Instale o APK 1.3 assinado diretamente sobre a versão 1.2 (`adb install -r`). A 1.3 mantém o esquema SQLite 3. As migrações existentes (`1 → 2 → 3` e `2 → 3`) atendem instalações mais antigas.
+Instale o APK 1.3.1 assinado diretamente sobre a versão 1.3 (`adb install -r`). A 1.3.1 mantém o esquema SQLite 3. As migrações existentes (`1 → 2 → 3` e `2 → 3`) atendem instalações mais antigas.
 
 No Perfil, **Exportar backup** gera um arquivo `.lingo` v2 (esquema 3) em texto legível com checksum SHA-256. **Restaurar backup** aceita arquivos válidos da 1.1 (formato v1 / esquema 2) e da 1.2 (formato v2 / esquema 3) após validação em banco temporário e confirmação do usuário. No Histórico nutricional, **Exportar CSV** grava um arquivo `.csv` via Storage Access Framework sem envio externo.
 
 ## Relatórios técnicos
+
+- [Relatório de implementação 1.3.1](docs/RELATORIO_IMPLEMENTACAO_1.3.1.md)
 
 - [Relatório de implementação 1.3](docs/RELATORIO_IMPLEMENTACAO_1.3.md)
 - [Design System 3.0](docs/DESIGN_SYSTEM_3.0.md)

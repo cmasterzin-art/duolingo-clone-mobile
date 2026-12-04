@@ -2,75 +2,96 @@ package br.app.lingo.feature.languages
 
 import android.database.sqlite.SQLiteDatabase
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.app.lingo.core.LingoAction
-import br.app.lingo.core.LingoProgress
-import br.app.lingo.core.LingoPuppy
-import br.app.lingo.core.PuppyPose
 import br.app.lingo.core.LingoBadge
 import br.app.lingo.core.LingoCard
+import br.app.lingo.core.LingoProgress
+import br.app.lingo.core.LingoPuppy
 import br.app.lingo.core.LingoSectionHeader
 import br.app.lingo.core.LingoStatusBadge
 import br.app.lingo.core.LingoTokens
 import br.app.lingo.core.LingoTone
+import br.app.lingo.core.PuppyPose
+import br.app.lingo.domain.learning.Lesson
 import br.app.lingo.domain.learning.courseNames
 import br.app.lingo.domain.learning.exercisesById
 import br.app.lingo.domain.learning.learningLessons
 import br.app.lingo.domain.learning.lessonsById
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private data class TrailSnapshot(
+    val session: StudySession?,
+    val stats: CourseStats,
+    val completions: Map<String, Int>,
+    val reviewCount: Int,
+    val diagnostic: DiagnosticResult?
+)
+
+private fun LearningStore.trailSnapshot(course: String) = TrailSnapshot(
+    session(course), stats(course), completionCounts(course), reviewIds(course).size, getDiagnostic(course)
+)
+
+private sealed interface TrailEntry {
+    val key: String
+
+    data class Chapter(val unit: String, val number: Int, val lessons: List<Lesson>) : TrailEntry {
+        override val key get() = "chapter-$unit"
+    }
+
+    data class Node(
+        val unit: String,
+        val kind: TrailKind,
+        val lesson: Lesson?,
+        val position: Int,
+        val last: Boolean
+    ) : TrailEntry {
+        override val key get() = lesson?.id ?: "$unit-$kind"
+    }
+}
+
+private val earlyStations = listOf(TrailKind.STORY, TrailKind.DIALOGUE, TrailKind.LISTENING, TrailKind.SPEAKING)
+
+private fun buildTrail(units: Map<String, List<Lesson>>): List<TrailEntry> = buildList {
+    units.entries.forEachIndexed { index, (unit, lessons) ->
+        add(TrailEntry.Chapter(unit, index + 1, lessons))
+        val station = earlyStations.getOrNull(index)
+        var position = 0
+        lessons.forEachIndexed { lessonIndex, lesson ->
+            add(TrailEntry.Node(unit, TrailKind.LESSON, lesson, position++, false))
+            if (lessonIndex == minOf(1, lessons.lastIndex) && station != null) {
+                add(TrailEntry.Node(unit, station, null, position++, false))
+            }
+        }
+        add(TrailEntry.Node(unit, TrailKind.REVIEW, null, position, true))
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,281 +104,325 @@ fun LanguagesScreen(
     openImmersionSection: ((ImmersionSection) -> Unit)? = null
 ) {
     val store = remember(db) { LearningStore(db) }
-    var course by rememberSaveable { mutableStateOf(store.selectedCourse()) }
+    val scope = rememberCoroutineScope()
+    val englishPath = rememberLazyListState()
+    val spanishPath = rememberLazyListState()
+    var englishAnchored by rememberSaveable { mutableStateOf(false) }
+    var spanishAnchored by rememberSaveable { mutableStateOf(false) }
+    var selectedCourse by rememberSaveable { mutableStateOf<String?>(null) }
     var page by rememberSaveable(resume) { mutableStateOf(if (resume) "resume" else "path") }
-    var revision by remember { mutableIntStateOf(0) }
-    val session = remember(course, revision) { store.session(course) }
-    val stats = remember(course, revision) { store.stats(course) }
-    val completions = remember(course, revision) { store.completionCounts(course) }
-    val review = remember(course, revision) { store.reviewIds(course) }
-    val diagnostic = remember(course, revision) { store.getDiagnostic(course) }
+    var practiceExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedLessonId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(store) {
+        if (selectedCourse == null) {
+            selectedCourse = withContext(Dispatchers.IO) { store.selectedCourse() }
+        }
+    }
+    val course = selectedCourse
+    if (course == null) {
+        TrailLoading()
+        return
+    }
+
+    var snapshot by remember(store, course) { mutableStateOf<TrailSnapshot?>(null) }
+    LaunchedEffect(store, course) {
+        snapshot = withContext(Dispatchers.IO) { store.trailSnapshot(course) }
+    }
+    val model = snapshot
+    if (model == null) {
+        TrailLoading()
+        return
+    }
+
+    val pathState = if (course == "en") englishPath else spanishPath
+    val session = model.session
+    val active = session?.takeUnless { it.finished }
+    val stats = model.stats
+    val completions = model.completions
     val lessons = remember(course) { learningLessons.filter { it.courseId == course } }
-    val groupedUnits = remember(lessons) { lessons.groupBy { it.unit } }
+    val units = remember(lessons) { lessons.groupBy { it.unit } }
+    val entries = remember(units) { buildTrail(units) }
     val next = remember(lessons, completions) {
         lessons.firstOrNull { it.id !in completions } ?: lessons.first()
     }
-    val trailComplete = stats.completedLessons == lessons.size
-    val focusedUnit = session?.takeUnless { it.finished }?.lessonId?.let(lessonsById::get)?.unit ?: next.unit
-    val pathState = rememberLazyListState()
-    var practiceExpanded by rememberSaveable { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    val trailComplete = stats.completedLessons >= lessons.size
+    val anchorLesson = active?.lessonId?.let(lessonsById::get) ?: next
+    val anchor = remember(entries, anchorLesson, active?.mode) {
+        val lessonIndex = entries.indexOfFirst { it.key == anchorLesson.id }
+        val chapterIndex = entries.indexOfFirst { it.key == "chapter-${anchorLesson.unit}" }
+        // The practice tools and the resumable non-lesson session precede the chapter entries.
+        when {
+            active != null && active.mode != "lesson" -> 1
+            lessonIndex - chapterIndex <= 2 -> chapterIndex.coerceAtLeast(0) + 2
+            else -> lessonIndex + 1
+        }
+    }
+
+    fun updateStudy(mutate: () -> Unit, onUpdated: (TrailSnapshot) -> Unit = {}) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val fresh = withContext(Dispatchers.IO) {
+                    mutate()
+                    store.trailSnapshot(course)
+                }
+                snapshot = fresh
+                onUpdated(fresh)
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     fun start(mode: String, id: String?) {
-        store.start(course, mode, id)
-        revision++
-        page = "session"
+        updateStudy({ store.start(course, mode, id) }) { fresh ->
+            page = if (fresh.session != null) "session" else "path"
+        }
     }
 
     fun requestStart(mode: String, id: String?) {
-        if (session != null && !session.finished) {
-            if (session.mode == mode && session.lessonId == id) page = "session"
+        if (busy) return
+        if (active != null) {
+            if (active.mode == mode && active.lessonId == id) page = "session"
             else pending = mode to id
         } else start(mode, id)
     }
 
-    LaunchedEffect(page) {
+    fun continueLesson(lesson: Lesson) {
+        if (active?.lessonId == lesson.id) page = "session" else requestStart("lesson", lesson.id)
+    }
+
+    LaunchedEffect(page, course) {
         if (page == "resume") {
-            if (session != null && !session.finished) page = "session"
-            else start("lesson", next.id)
+            if (active != null) page = "session" else start("lesson", next.id)
         }
     }
-    BackHandler(enabled = page != "path") { page = "path" }
+    BackHandler(enabled = page != "path") { if (!busy) page = "path" }
 
     when (page) {
-        "resume" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-
+        "resume" -> TrailLoading()
         "session" -> if (session != null) key(session.token) {
             StudyScreen(
                 session = session,
                 courseXp = stats.xp,
                 unitProgress = session.lessonId?.let(lessonsById::get)?.let { lesson ->
-                    groupedUnits.getValue(lesson.unit).let { unit -> unit.count { it.id in completions } to unit.size }
+                    units.getValue(lesson.unit).let { unit -> unit.count { it.id in completions } to unit.size }
                 },
                 nextTitle = next.title.takeIf { !trailComplete },
                 onNext = { start("lesson", next.id) },
-                grade = { correct -> store.grade(session, correct); revision++ },
-                advance = { store.advance(session); revision++ },
-                back = { page = "path" },
-                onGradeResult = { result ->
-                    val currentExercise = session.exercise
-                    if (currentExercise != null && !result.accepted && result.errorCategory != null) {
-                        store.recordErrorLog(
-                            course = session.course,
-                            exerciseId = currentExercise.id,
-                            category = result.errorCategory,
-                            conceptId = result.conceptId ?: currentExercise.resolvedConceptId
-                        )
-                    }
-                }
+                grade = { correct -> updateStudy({ store.grade(session, correct) }) },
+                gradeResult = { result ->
+                    updateStudy({
+                        val concept = result.conceptId ?: session.exercise?.resolvedConceptId
+                        store.gradeWithResult(session, if (concept == result.conceptId) result else result.copy(conceptId = concept))
+                    })
+                },
+                advance = { updateStudy({ store.advance(session) }) },
+                back = { if (!busy) page = "path" }
             )
         }
-
         "history" -> StudyHistory(store, course) { page = "path" }
-        "progress" -> ProgressView(stats, lessons.size, review.size) { page = "path" }
-
-        else -> LazyColumn(
-            state = pathState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = LingoTokens.spacing.xl, vertical = LingoTokens.spacing.lg)
-        ) {
-            item(key = "header") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Idiomas",
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        LingoBadge(text = "${stats.xp} XP", tone = LingoTone.Accent, icon = Icons.Default.Star)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        courseNames.forEach { (id, name) ->
-                            FilterChip(
-                                selected = course == id,
-                                onClick = {
-                                    store.selectCourse(id)
-                                    course = id
-                                },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                label = { Text(name) }
+        "progress" -> ProgressView(stats, lessons.size, model.reviewCount) { page = "path" }
+        else -> {
+            LaunchedEffect(course) {
+                val anchored = if (course == "en") englishAnchored else spanishAnchored
+                if (!anchored) {
+                    pathState.scrollToItem(anchor)
+                    if (course == "en") englishAnchored = true else spanishAnchored = true
+                }
+            }
+            Column(Modifier.fillMaxSize()) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp).padding(top = 4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Idiomas",
+                                modifier = Modifier.weight(1f).semantics { heading() },
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold
                             )
-                        }
-                    }
-                }
-            }
-
-            item(key = "hero") {
-                val fontScale = LocalDensity.current.fontScale
-                val active = session?.takeUnless { it.finished }
-                val activeTitle = active?.lessonId?.let(lessonsById::get)?.title ?: when (active?.mode) {
-                    "review" -> "Revisão de erros"
-                    "practice" -> "Prática livre"
-                    "concept" -> "Revisão por conceito"
-                    "mixed", "unit" -> "Revisão cumulativa"
-                    else -> next.title
-                }
-                val colors = LingoTokens.colors
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    shape = MaterialTheme.shapes.large,
-                    color = colors.heroBg,
-                    contentColor = colors.heroOnBg
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                val resumeLabel = when {
-                                    active != null -> "Em andamento"
-                                    trailComplete -> "Trilha concluída"
-                                    else -> "Próxima lição"
-                                }
-                                Text(resumeLabel, style = MaterialTheme.typography.labelLarge, color = colors.heroAccent)
-                                Text(activeTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                                Text(
-                                    if (active != null) "Exercício ${active.position + 1} de ${active.ids.size}" else next.goal,
-                                    color = colors.heroMuted,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                            LingoBadge("${stats.xp} XP", tone = LingoTone.Accent, icon = Icons.Default.Star)
+                            TrailJumpButton("Início da trilha", Icons.Default.Home) {
+                                scope.launch { pathState.animateScrollToItem(0) }
                             }
-                            if (fontScale < 1.8f) {
-                                LingoPuppy(
-                                    pose = if (trailComplete) PuppyPose.PROUD else PuppyPose.ENCOURAGE,
-                                    modifier = Modifier.size(if (fontScale >= 1.3f) 51.dp else 87.dp)
+                            TrailJumpButton("Atividade atual", Icons.Default.LocationOn) {
+                                if (active != null && active.mode != "lesson") page = "session"
+                                else scope.launch { pathState.animateScrollToItem(anchor) }
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            courseNames.forEach { (id, name) ->
+                                FilterChip(
+                                    selected = course == id,
+                                    onClick = {
+                                        if (course != id && !busy) {
+                                            busy = true
+                                            scope.launch {
+                                                try {
+                                                    withContext(Dispatchers.IO) { store.selectCourse(id) }
+                                                    selectedLessonId = null
+                                                    selectedCourse = id
+                                                } finally {
+                                                    busy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    label = { Text(name) }
                                 )
                             }
                         }
-                        LingoAction(
-                            text = when {
-                                active != null -> "Retomar"
-                                trailComplete -> "Praticar de novo"
-                                else -> "Começar lição"
-                            },
-                            onClick = { if (active != null) page = "session" else start("lesson", next.id) },
-                            modifier = Modifier.fillMaxWidth(),
-                            icon = Icons.Default.PlayArrow,
-                            containerColor = colors.heroAccent,
-                            contentColor = colors.heroOnAccent
-                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TrailShortcut("Imersão", openLibrary)
+                            TrailShortcut("Prática oral", openSpeaking)
+                            TrailShortcut("Revisão e progresso") {
+                                practiceExpanded = !practiceExpanded
+                                if (practiceExpanded) scope.launch { pathState.animateScrollToItem(0) }
+                            }
+                        }
                     }
                 }
-            }
-
-            item(key = "quick-actions") {
-                FlowRow(
-                    modifier = Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                HorizontalDivider()
+                BoxWithConstraints(
+                    Modifier.weight(1f).widthIn(max = 620.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
                 ) {
-                    OutlinedButton(onClick = openLibrary, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Imersão", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    OutlinedButton(onClick = openSpeaking, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                        Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Prática oral", modifier = Modifier.padding(start = 6.dp))
-                    }
-                }
-            }
-
-            item(key = "practice") {
-                Column(Modifier.padding(vertical = 4.dp)) {
-                    TextButton(
-                        onClick = { practiceExpanded = !practiceExpanded },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    val horizontalPadding = 16.dp
+                    val trackWidth = maxWidth - horizontalPadding * 2
+                    LazyColumn(
+                        state = pathState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 5.dp)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(
-                            if (practiceExpanded) "Ocultar práticas e progresso" else "Revisão e progresso",
-                            modifier = Modifier.padding(horizontal = 6.dp)
-                        )
-                        Icon(
-                            if (practiceExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null
-                        )
-                    }
-                    if (practiceExpanded) {
-                        LingoCard {
-                            Text("${stats.completedLessons} de ${lessons.size} lições · Nível ${stats.level}")
-                            LingoProgress(stats.completedLessons.toFloat() / lessons.size, Modifier.fillMaxWidth())
-                            if (diagnostic != null) {
-                                LingoStatusBadge(
-                                    text = "Unidade sugerida pelo diagnóstico: ${diagnostic.suggestedUnit}",
-                                    tone = LingoTone.Info,
-                                    icon = Icons.Default.Info
+                        item(key = "practice") {
+                            if (practiceExpanded) {
+                                PracticeActions(
+                                    stats = stats,
+                                    lessonCount = lessons.size,
+                                    review = model.reviewCount,
+                                    diagnostic = model.diagnostic,
+                                    openMemory = openMemory,
+                                    requestStart = { mode -> requestStart(mode, null) },
+                                    progress = { page = "progress" },
+                                    history = { page = "history" }
                                 )
                             }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = openMemory, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                                    Text("Vocabulário")
+                        }
+                        item(key = "non-lesson-session") {
+                            if (active != null && active.mode != "lesson") {
+                                val label = when (active.mode) {
+                                    "review" -> "Revisão de erros"
+                                    "concept" -> "Revisão por conceito"
+                                    "practice" -> "Prática livre"
+                                    else -> "Revisão cumulativa"
                                 }
-                                OutlinedButton(
-                                    onClick = { requestStart("review", null) },
-                                    enabled = review.isNotEmpty(),
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) { Text("Revisar erros (${review.size})") }
-                                OutlinedButton(
-                                    onClick = { requestStart("mixed", null) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) { Text("Revisão mista") }
-                                OutlinedButton(
-                                    onClick = { requestStart("practice", null) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) { Text("Prática livre") }
-                                TextButton(
-                                    onClick = { page = "progress" },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) { Text("Conquistas") }
-                                TextButton(
-                                    onClick = { page = "history" },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                ) { Text("Histórico") }
+                                Surface(
+                                    onClick = { page = "session" },
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = LingoTokens.colors.warningContainer,
+                                    contentColor = LingoTokens.colors.onWarningContainer
+                                ) {
+                                    Row(
+                                        Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        LingoPuppy(PuppyPose.ENCOURAGE, Modifier.size(42.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text("Retomar · ${active.position + 1}/${active.ids.size}", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                                    }
+                                }
                             }
                         }
-                    }
-                }
-            }
-
-            groupedUnits.entries.forEachIndexed { unitIndex, (unit, rows) ->
-                item(key = "unit-$unit", contentType = "chapter") {
-                    TrailChapter(
-                        unit = unit,
-                        number = unitIndex + 1,
-                        total = rows.size,
-                        done = rows.count { (completions[it.id] ?: 0) > 0 },
-                        current = !trailComplete && focusedUnit == unit,
-                        review = { requestStart("unit", unit) }
-                    )
-                }
-                itemsIndexed(rows, key = { _, lesson -> lesson.id }, contentType = { _, _ -> "lesson" }) { index, lesson ->
-                    TrailLesson(
-                        lesson = lesson,
-                        routePosition = index,
-                        lastInChapter = index == rows.lastIndex,
-                        timesCompleted = completions[lesson.id] ?: 0,
-                        active = session?.let { !it.finished && it.lessonId == lesson.id } == true,
-                        recommended = !trailComplete && next.id == lesson.id,
-                        onClick = { requestStart("lesson", lesson.id) }
-                    )
-                }
-                if (unitIndex == 0) {
-                    item(key = "immersion-stations") {
-                        TrailImmersionStations(
-                            openSection = { section -> openImmersionSection?.invoke(section) ?: openLibrary() }
-                        )
+                        items(items = entries, key = { it.key }, contentType = { if (it is TrailEntry.Chapter) "chapter" else "node" }) { entry ->
+                            when (entry) {
+                                is TrailEntry.Chapter -> TrailChapter(
+                                    entry.unit, entry.number, entry.lessons.size,
+                                    entry.lessons.count { it.id in completions },
+                                    !trailComplete && entry.unit == anchorLesson.unit
+                                )
+                                is TrailEntry.Node -> {
+                                    val lesson = entry.lesson
+                                    val state = when {
+                                        lesson == null -> TrailState.AVAILABLE
+                                        active?.lessonId == lesson.id -> TrailState.ACTIVE
+                                        lesson.id in completions -> TrailState.COMPLETE
+                                        active == null && !trailComplete && lesson.id == next.id -> TrailState.NEXT
+                                        else -> TrailState.AVAILABLE
+                                    }
+                                    TrailTrackNode(
+                                        trackWidth = trackWidth,
+                                        position = entry.position,
+                                        last = entry.last,
+                                        title = lesson?.title ?: entry.kind.label,
+                                        kind = entry.kind,
+                                        state = state,
+                                        progress = active?.takeIf { state == TrailState.ACTIVE }?.let {
+                                            (it.position + if (it.feedback == null) 0 else 1).toFloat() / it.ids.size
+                                        },
+                                        decorate = entry.position == 1 || (entry.position == 4 && entry.kind == TrailKind.LESSON),
+                                        unit = entry.unit,
+                                        onOpen = {
+                                            when (entry.kind) {
+                                                TrailKind.LESSON -> selectedLessonId = requireNotNull(lesson).id
+                                                TrailKind.REVIEW -> requestStart("unit", entry.unit)
+                                                TrailKind.SPEAKING -> openSpeaking()
+                                                TrailKind.STORY, TrailKind.DIALOGUE, TrailKind.LISTENING -> {
+                                                    val section = when (entry.kind) {
+                                                        TrailKind.STORY -> ImmersionSection.STORIES
+                                                        TrailKind.DIALOGUE -> ImmersionSection.DIALOGUES
+                                                        else -> ImmersionSection.LISTENING
+                                                    }
+                                                    openImmersionSection?.invoke(section) ?: openLibrary()
+                                                }
+                                            }
+                                        },
+                                        onContinue = { lesson?.let(::continueLesson) }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    selectedLessonId?.let(lessonsById::get)?.let { lesson ->
+        val count = completions[lesson.id] ?: 0
+        val running = active?.takeIf { it.lessonId == lesson.id }
+        val action = when {
+            running != null -> "Retomar"
+            count > 0 -> "Praticar novamente"
+            else -> "Começar lição"
+        }
+        AlertDialog(
+            onDismissRequest = { selectedLessonId = null },
+            title = { Text(lesson.title, Modifier.semantics { heading() }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (running != null) Text("Em andamento · ${running.position + 1}/${running.ids.size}")
+                    else if (count > 0) Text("Concluída $count ×")
+                    Text(lesson.goal)
+                }
+            },
+            confirmButton = {
+                LingoAction(action, onClick = {
+                    selectedLessonId = null
+                    continueLesson(lesson)
+                }, enabled = !busy)
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedLessonId = null }) { Text("Fechar") }
+            }
+        )
     }
 
     pending?.let { (mode, id) ->
@@ -366,7 +431,7 @@ fun LanguagesScreen(
             title = { Text("Começar outra atividade?") },
             text = { Text("Os exercícios respondidos já estão no histórico. A nova atividade ocupará o lugar da sessão em andamento.") },
             confirmButton = {
-                TextButton(onClick = { pending = null; start(mode, id) }) { Text("Começar") }
+                TextButton(enabled = !busy, onClick = { pending = null; start(mode, id) }) { Text("Começar") }
             },
             dismissButton = {
                 TextButton(onClick = { pending = null }) { Text("Voltar") }
@@ -374,6 +439,68 @@ fun LanguagesScreen(
         )
     }
 }
+
+@Composable
+private fun TrailLoading() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrailJumpButton(label: String, icon: ImageVector, jump: () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState()
+    ) {
+        IconButton(onClick = jump) { Icon(icon, contentDescription = label) }
+    }
+}
+
+@Composable
+private fun TrailShortcut(label: String, open: () -> Unit) {
+    TextButton(
+        onClick = open,
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+        contentPadding = PaddingValues(horizontal = 7.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PracticeActions(
+    stats: CourseStats,
+    lessonCount: Int,
+    review: Int,
+    diagnostic: DiagnosticResult?,
+    openMemory: () -> Unit,
+    requestStart: (String) -> Unit,
+    progress: () -> Unit,
+    history: () -> Unit
+) {
+    LingoCard {
+        Text("${stats.completedLessons} de $lessonCount lições · Nível ${stats.level}")
+        LingoProgress(stats.completedLessons.toFloat() / lessonCount, Modifier.fillMaxWidth())
+        if (diagnostic != null) {
+            LingoStatusBadge(
+                text = "Unidade sugerida pelo diagnóstico: ${diagnostic.suggestedUnit}",
+                tone = LingoTone.Info,
+                icon = Icons.Default.Info
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = openMemory) { Text("Vocabulário") }
+            OutlinedButton(onClick = { requestStart("review") }, enabled = review > 0) { Text("Revisar erros ($review)") }
+            OutlinedButton(onClick = { requestStart("mixed") }) { Text("Revisão mista") }
+            OutlinedButton(onClick = { requestStart("practice") }) { Text("Prática livre") }
+            TextButton(onClick = progress) { Text("Conquistas") }
+            TextButton(onClick = history) { Text("Histórico") }
+        }
+    }
+}
+
 
 @Composable
 private fun ProgressView(stats: CourseStats, lessonCount: Int, errors: Int, back: () -> Unit) {
@@ -432,7 +559,10 @@ private fun ProgressView(stats: CourseStats, lessonCount: Int, errors: Int, back
 @Composable
 private fun StudyHistory(store: LearningStore, course: String, back: () -> Unit) {
     var limit by rememberSaveable { mutableIntStateOf(40) }
-    val rows = remember(course, limit) { store.history(course, limit + 1) }
+    var rows by remember(course) { mutableStateOf<List<ActivityRow>>(emptyList()) }
+    LaunchedEffect(store, course, limit) {
+        rows = withContext(Dispatchers.IO) { store.history(course, limit + 1) }
+    }
     val whenFormat = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm", Locale.forLanguageTag("pt-BR")) }
     LazyColumn(
         contentPadding = PaddingValues(LingoTokens.spacing.xl),

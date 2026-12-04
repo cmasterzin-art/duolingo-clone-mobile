@@ -85,9 +85,9 @@ class Migration11Test {
     fun installedPackageKeepsOriginalIdAndDisablesAutomaticCloudBackupAndInternet() {
         val installed = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
         assertEquals("br.app.lingo.mobile", installed.packageName)
-        assertEquals("1.3", installed.versionName)
+        assertEquals("1.3.1", installed.versionName)
         @Suppress("DEPRECATION")
-        assertTrue(installed.versionCode > 3)
+        assertTrue(installed.versionCode > 4)
         assertEquals(26, context.applicationInfo.minSdkVersion)
         assertFalse("android.permission.INTERNET" in installed.requestedPermissions.orEmpty())
         assertEquals(0, context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)

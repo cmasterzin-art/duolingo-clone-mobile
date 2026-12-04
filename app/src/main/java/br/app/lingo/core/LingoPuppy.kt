@@ -1,6 +1,7 @@
 package br.app.lingo.core
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.defaultMinSize
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -21,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
 
 enum class PuppyPose {
     HAPPY, CELEBRATE, ENCOURAGE, STUDY, POINT, REVIEW, OOPS, PROUD, SLEEP, WAVE
@@ -28,16 +33,16 @@ enum class PuppyPose {
 
 /** Decorative illustration. The surrounding screen supplies the status or action text. */
 @Composable
-fun LingoPuppy(pose: PuppyPose, modifier: Modifier = Modifier) {
-    val movement = when (pose) {
-        PuppyPose.CELEBRATE, PuppyPose.WAVE -> remember { Animatable(0f) }
+fun LingoPuppy(pose: PuppyPose, modifier: Modifier = Modifier, animate: Boolean = true) {
+    val movement = if (animate) when (pose) {
+        PuppyPose.HAPPY, PuppyPose.CELEBRATE, PuppyPose.WAVE, PuppyPose.PROUD ->
+            remember { Animatable(1f) }
         else -> null
-    }
+    } else null
     if (movement != null) {
         LaunchedEffect(pose) {
             movement.snapTo(0f)
-            movement.animateTo(1f, tween(220))
-            movement.animateTo(0f, tween(320))
+            movement.animateTo(1f, tween(640, easing = LinearEasing))
         }
     }
 
@@ -45,13 +50,18 @@ fun LingoPuppy(pose: PuppyPose, modifier: Modifier = Modifier) {
         val ratio = size.minDimension / IllustrationSize
         val left = (size.width - IllustrationSize * ratio) / 2f
         val top = (size.height - IllustrationSize * ratio) / 2f
-        val progress = movement?.value ?: 0f
+        val progress = movement?.value ?: 1f
+        val arc = sin(PI * progress).toFloat()
+        val sway = sin(4 * PI * progress).toFloat() * arc
+        val compact = size.minDimension < 64.dp.toPx()
 
         translate(left, top) {
             scale(ratio, ratio, pivot = Offset.Zero) {
-                fillOval(Shadow, 25f, 135f, 109f, 13f)
-                val lift = if (pose == PuppyPose.CELEBRATE) -7f * progress else 0f
-                translate(top = lift) { drawPuppy(pose, progress) }
+                val leap = if (pose == PuppyPose.CELEBRATE) arc else 0f
+                fillOval(Shadow.copy(alpha = 0.18f - 0.08f * leap), 25f, 135f, 109f, 13f)
+                translate(top = -12f * leap) {
+                    drawPuppy(pose, progress, arc, sway, compact)
+                }
             }
         }
     }
@@ -62,6 +72,7 @@ private val Outline = Color(0xFF492B2C)
 private val Ear = Color(0xFF96533A)
 private val EarShade = Color(0xFFC37A57)
 private val Coat = Color(0xFFE8A561)
+private val CoatLight = Color(0xFFF2BC7C)
 private val CoatShade = Color(0xFFCD824B)
 private val Cream = Color(0xFFFFEBCF)
 private val CreamShade = Color(0xFFF6C495)
@@ -71,26 +82,46 @@ private val Lilac = Color(0xFFD7A6E7)
 private val Gold = Color(0xFFFFD883)
 private val Teal = Color(0xFF2F7976)
 private val LightTeal = Color(0xFF9ED9CA)
-private val Shadow = Color(0x26492B2C)
+private val Shadow = Color(0xFF63465A)
+private val HeadCoat = Brush.linearGradient(
+    colors = listOf(CoatLight, Coat, CoatShade),
+    start = Offset(39f, 24f),
+    end = Offset(121f, 107f)
+)
 
-private fun DrawScope.drawPuppy(pose: PuppyPose, movement: Float) {
-    filled(Tail, CoatShade)
+private fun DrawScope.drawPuppy(
+    pose: PuppyPose,
+    progress: Float,
+    arc: Float,
+    sway: Float,
+    compact: Boolean
+) {
+    rotate(sway * 16f, pivot = Offset(52f, 129f)) {
+        filled(Tail, CoatShade)
+        drawPath(TailTip, CreamShade)
+    }
     filled(Body, Coat)
     drawPath(Chest, Cream)
     filled(BackPaw, CoatShade)
     filled(LeftPaw, Cream)
     filled(RightPaw, Cream)
-    drawPath(LeftToes, CreamShade, style = Stroke(2f, cap = StrokeCap.Round))
-    drawPath(RightToes, CreamShade, style = Stroke(2f, cap = StrokeCap.Round))
+    if (!compact) {
+        drawPath(LeftToes, CreamShade, style = Stroke(2f, cap = StrokeCap.Round))
+        drawPath(RightToes, CreamShade, style = Stroke(2f, cap = StrokeCap.Round))
+    }
 
     when (pose) {
         PuppyPose.CELEBRATE -> {
-            filled(CheerPaw, Cream)
-            scale(-1f, 1f, pivot = Offset(80f, 100f)) { filled(CheerPaw, Cream) }
+            rotate(-11f * arc, pivot = Offset(111f, 112f)) { drawCheerPaw() }
+            scale(-1f, 1f, pivot = Offset(80f, 100f)) {
+                rotate(-7f * arc, pivot = Offset(111f, 112f)) { drawCheerPaw() }
+            }
         }
-        PuppyPose.WAVE, PuppyPose.ENCOURAGE -> rotate(-12f * movement, pivot = Offset(110f, 113f)) {
+        PuppyPose.WAVE, PuppyPose.ENCOURAGE -> rotate(-18f * sway, pivot = Offset(113f, 113f)) {
             filled(WavePaw, Cream)
-            fillOval(Blush, 121f, 87f, 13f, 12f)
+            fillOval(Blush, 130f, 87f, 10f, 9f)
+            drawCircle(Blush, 1.7f, Offset(134f, 84f))
+            drawCircle(Blush, 1.7f, Offset(139f, 85f))
         }
         PuppyPose.POINT -> filled(PointPaw, Cream)
         else -> Unit
@@ -102,9 +133,16 @@ private fun DrawScope.drawPuppy(pose: PuppyPose, movement: Float) {
         PuppyPose.SLEEP -> -9f
         PuppyPose.OOPS -> 6f
         PuppyPose.REVIEW -> -4f
+        PuppyPose.CELEBRATE -> -3f - 5f * arc
+        PuppyPose.PROUD -> -3f + 8f * arc
         else -> 0f
     }
-    rotate(headTilt, pivot = Offset(80f, 87f)) { drawHead(pose) }
+    val blink = if (pose == PuppyPose.HAPPY) {
+        (1f - abs(progress - 0.51f) / 0.09f).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    rotate(headTilt, pivot = Offset(80f, 87f)) { drawHead(pose, blink, compact) }
 
     when (pose) {
         PuppyPose.STUDY -> drawBook()
@@ -115,10 +153,12 @@ private fun DrawScope.drawPuppy(pose: PuppyPose, movement: Float) {
             rotate(18f, pivot = Offset(137f, 24f)) { drawPath(TinySpark, Gold) }
         }
         PuppyPose.CELEBRATE -> {
-            drawPath(LeftSpark, Gold)
-            drawPath(RightSpark, Lilac)
-            drawCircle(LightTeal, 3f, Offset(15f, 66f))
-            drawCircle(Gold, 3f, Offset(144f, 72f))
+            translate(left = -4f * arc, top = -2f * arc) { drawPath(LeftSpark, Gold) }
+            translate(left = 3f * arc, top = 6f * arc) { drawPath(RightSpark, Lilac) }
+            if (!compact) {
+                drawCircle(LightTeal, 2.8f, Offset(15f, 66f))
+                drawCircle(Gold, 2.8f, Offset(146f, 63f))
+            }
         }
         PuppyPose.ENCOURAGE -> drawPath(RightSpark, Gold)
         PuppyPose.WAVE -> drawPath(WaveMarks, Lilac, style = Stroke(3f, cap = StrokeCap.Round))
@@ -126,28 +166,41 @@ private fun DrawScope.drawPuppy(pose: PuppyPose, movement: Float) {
     }
 }
 
-private fun DrawScope.drawHead(pose: PuppyPose) {
-    filled(Head, Coat)
+private fun DrawScope.drawCheerPaw() {
+    filled(CheerPaw, Cream)
+    fillOval(Blush, 136f, 82f, 8f, 7f)
+}
+
+private fun DrawScope.drawHead(pose: PuppyPose, blink: Float, compact: Boolean) {
+    drawPath(Head, HeadCoat)
     drawPath(Patch, EarShade)
     drawPath(Blaze, Cream)
     drawPath(Cheek, CreamShade)
+    ink(Head, 2.8f)
     filled(LeftEar, Ear)
     drawPath(LeftEarLight, EarShade)
     filled(RightEar, Ear)
     drawPath(RightEarLight, EarShade)
-    fillOval(Blush, 43f, 75f, 13f, 6f)
-    fillOval(Blush, 105f, 75f, 12f, 6f)
+    fillOval(Blush.copy(alpha = 0.8f), 44f, 77f, 13f, 6f)
+    fillOval(Blush.copy(alpha = 0.8f), 105f, 77f, 12f, 6f)
+    if (!compact) {
+        drawPath(MuzzleDots, EarShade, style = Stroke(2f, cap = StrokeCap.Round))
+    }
 
     when (pose) {
         PuppyPose.SLEEP -> ink(SleepEyes, 2.8f)
         PuppyPose.CELEBRATE -> ink(CheerEyes, 3f)
         PuppyPose.ENCOURAGE -> {
-            ink(Wink, 3f)
+            ink(Wink, 3.4f)
             eye(99f, 67f)
         }
-        PuppyPose.STUDY -> {
+        PuppyPose.STUDY, PuppyPose.REVIEW -> {
             eye(61f, 68f, lookDown = true)
             eye(99f, 68f, lookDown = true)
+        }
+        PuppyPose.HAPPY -> {
+            eye(61f, 67f, blink = blink)
+            eye(99f, 67f, blink = blink)
         }
         else -> {
             eye(61f, 67f)
@@ -158,7 +211,7 @@ private fun DrawScope.drawHead(pose: PuppyPose) {
     drawPath(Nose, Outline)
     fillOval(EarShade, 76f, 75.5f, 7f, 2.5f)
     when (pose) {
-        PuppyPose.OOPS -> ink(Frown, 2.4f)
+        PuppyPose.OOPS -> ink(ThoughtfulMouth, 2.6f)
         PuppyPose.SLEEP -> ink(RestMouth, 2.4f)
         PuppyPose.CELEBRATE, PuppyPose.HAPPY, PuppyPose.WAVE -> {
             drawPath(OpenMouth, Outline)
@@ -168,9 +221,12 @@ private fun DrawScope.drawHead(pose: PuppyPose) {
     }
 }
 
-private fun DrawScope.eye(x: Float, y: Float, lookDown: Boolean = false) {
-    fillOval(Outline, x - 4.4f, y - 6f, 8.8f, 12f)
-    drawCircle(Cream, 1.45f, Offset(x + 1.3f, y + if (lookDown) 1.2f else -2.3f))
+private fun DrawScope.eye(x: Float, y: Float, lookDown: Boolean = false, blink: Float = 0f) {
+    val height = 13f - 10.6f * blink
+    fillOval(Outline, x - 4.9f, y - height / 2, 9.8f, height)
+    if (blink < 0.35f) {
+        drawCircle(Cream, 1.75f, Offset(x + 1.45f, y + if (lookDown) 1.2f else -2.6f))
+    }
 }
 
 private fun DrawScope.drawBook() {
@@ -212,6 +268,7 @@ private fun DrawScope.ink(path: Path, width: Float) {
 private fun path(data: String): Path = PathParser().parsePathString(data).toPath()
 
 private val Tail = path("M55 123 C41 124 28 119 25 108 C24 103 19 104 18 110 C15 128 34 140 54 135 Z")
+private val TailTip = path("M22 106 C24 106 24 112 28 116 C25 118 22 119 19 118 C18 113 19 107 22 106 Z")
 private val Body = path("M57 96 C66 90 96 91 106 101 C116 111 118 125 111 135 C103 146 57 148 48 134 C41 122 46 105 57 96 Z")
 private val Chest = path("M64 105 C68 109 74 108 79 112 C85 108 91 107 96 105 C104 113 103 129 96 138 C89 144 70 144 62 136 C55 128 57 113 64 105 Z")
 private val BackPaw = path("M108 123 C117 121 127 126 129 132 C131 140 121 142 110 140 L103 136 Z")
@@ -219,8 +276,8 @@ private val LeftPaw = path("M54 125 C62 121 71 125 73 132 C77 142 68 144 57 143 
 private val RightPaw = path("M100 125 C108 122 117 127 119 134 C123 142 113 144 104 144 C95 144 88 142 90 135 C91 130 95 127 100 125 Z")
 private val LeftToes = path("M52 135 L52 140 M59 133 L59 141")
 private val RightToes = path("M104 134 L104 141 M111 134 L112 140")
-private val CheerPaw = path("M104 111 C111 101 115 94 115 87 C115 79 120 75 126 76 C134 77 137 84 134 91 C132 104 122 117 111 121 Z")
-private val WavePaw = path("M105 120 C109 113 114 104 115 94 C115 86 119 80 126 80 C133 79 140 85 138 94 C136 109 126 118 115 124 Z")
+private val CheerPaw = path("M104 113 C115 107 126 94 130 84 C132 78 136 75 141 76 C148 77 152 83 149 89 C143 103 127 115 112 121 Z")
+private val WavePaw = path("M105 120 C115 112 124 102 125 92 C125 83 130 78 137 78 C144 78 148 85 145 93 C141 107 129 120 115 124 Z")
 private val PointPaw = path("M104 110 C113 104 123 100 136 99 C143 98 149 98 149 104 C149 111 135 111 128 113 C125 118 116 122 108 121 Z")
 
 private val Bandana = path("M48 96 C71 106 93 108 110 96 L112 104 C104 115 92 118 79 126 C72 122 68 119 65 115 C58 114 52 110 48 105 Z")
@@ -228,7 +285,7 @@ private val BandanaFold = path("M58 108 C71 115 89 115 101 107")
 private val Head = path("M37 47 C46 27 69 20 90 22 C109 23 124 32 130 51 C136 70 128 92 113 103 C100 112 76 114 56 108 C36 101 26 87 27 71 C27 61 30 54 37 47 Z")
 private val Patch = path("M89 23 C108 22 125 36 130 53 C132 64 127 79 116 82 C103 86 93 80 89 68 C84 56 85 50 79 46 C73 40 79 29 89 23 Z")
 private val Blaze = path("M71 24 C83 21 93 23 98 24 C84 30 77 37 81 47 C84 55 89 58 90 63 C93 70 96 72 106 76 C117 81 117 92 108 101 C98 111 72 113 56 104 C43 98 39 88 48 80 C55 74 67 73 70 64 C73 56 65 49 66 40 C66 34 67 29 71 24 Z")
-private val Cheek = path("M54 97 C67 105 88 105 105 99 C94 111 68 112 54 104 Z")
+private val Cheek = path("M47 92 C56 103 68 105 85 105 C99 105 108 100 114 94 C108 105 95 110 79 109 C63 109 53 104 47 92 Z")
 private val LeftEar = path("M49 32 C38 26 28 30 24 41 C21 47 22 57 17 64 C14 71 15 82 22 87 C30 92 38 87 40 80 C43 71 39 60 44 50 C47 44 50 38 49 32 Z")
 private val LeftEarLight = path("M42 34 C33 32 29 37 28 45 C27 54 27 59 23 65 C21 70 21 77 25 80 C30 82 33 77 33 71 C35 56 34 48 42 34 Z")
 private val RightEar = path("M109 28 C116 19 128 22 133 31 C136 37 136 43 142 49 C148 55 148 66 141 70 C135 73 128 70 125 62 C123 55 123 50 118 44 C113 38 109 34 109 28 Z")
@@ -237,12 +294,13 @@ private val RightEarLight = path("M118 28 C126 24 129 32 130 37 C132 46 137 51 1
 private val Nose = path("M73 75 C77 72 85 72 89 75 C92 78 87 85 81 85 C75 85 70 79 73 75 Z")
 private val Smile = path("M81 84 L81 89 M67 89 C68 96 76 96 81 89 C86 96 94 95 96 89")
 private val OpenMouth = path("M68 86 C75 89 79 88 81 84 C85 89 90 89 95 86 C93 94 87 99 81 98 C74 98 70 93 68 86 Z")
-private val Frown = path("M81 84 L81 88 M73 95 C75 89 86 88 92 94")
+private val ThoughtfulMouth = path("M81 84 L81 89 M74 94 C79 91 85 93 91 91")
 private val RestMouth = path("M80 90 C83 87 88 88 89 92 C86 95 82 94 80 90 Z")
 private val SleepEyes = path("M55 67 C58 73 65 73 68 67 M93 67 C96 73 103 73 106 67")
 private val CheerEyes = path("M54 68 C57 59 64 59 69 68 M92 68 C95 59 102 59 107 68")
 private val Wink = path("M55 66 C58 71 65 72 68 66")
-private val WorriedBrows = path("M53 59 C57 59 61 56 64 52 M96 52 C99 56 102 58 106 59")
+private val WorriedBrows = path("M54 59 C57 58 61 55 64 53 M95 52 C99 52 103 53 106 56")
+private val MuzzleDots = path("M62 86 L62.5 86 M57 89 L57.5 89 M97 86 L97.5 86 M102 89 L102.5 89")
 
 private val Book = path("M49 115 C61 111 72 112 80 120 C90 112 103 110 113 114 L115 136 C99 134 90 137 81 143 C72 137 61 136 46 137 Z")
 private val BookPages = path("M52 117 C62 114 73 116 80 123 C88 116 100 113 110 117 L111 132 C99 131 89 135 81 139 C71 135 63 132 50 133 Z")

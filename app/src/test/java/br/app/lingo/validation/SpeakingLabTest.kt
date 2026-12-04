@@ -11,6 +11,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -108,32 +110,26 @@ class SpeakingLabTest {
     @Test
     fun audioManifestHasAtLeast600VerifiedNonClippedClips() {
         val manifestFile = listOf(
-            File("tools/speech/audio_manifest.json"),
-            File("../tools/speech/audio_manifest.json")
-        ).firstOrNull { it.exists() }
-            ?: error("tools/speech/audio_manifest.json not found from ${File(".").absolutePath}")
-
-        val assetManifest = listOf(
             File("src/main/assets/speech/manifest.json"),
             File("app/src/main/assets/speech/manifest.json")
-        ).firstOrNull { it.exists() }
+        ).firstOrNull { it.isFile }
             ?: error("app/src/main/assets/speech/manifest.json not found")
-
         val text = manifestFile.readText(Charsets.UTF_8)
-        assertTrue(assetManifest.readText(Charsets.UTF_8).isNotBlank())
 
         val entriesBlock = Regex("\"entries\"\\s*:\\s*\\[(.*)\\]\\s*\\}\\s*$", RegexOption.DOT_MATCHES_ALL)
             .find(text)?.groupValues?.get(1)
-            ?: error("Missing entries array in audio_manifest.json")
+            ?: error("Missing entries array in the packaged speech manifest")
 
         val objectMatches = Regex("\\{[^{}]*\\}").findAll(entriesBlock).map { it.value }.toList()
-        assertTrue("Expected >= 600 clips in audio_manifest.json, found ${objectMatches.size}", objectMatches.size >= 600)
+        assertTrue("Expected >= 600 clips in the packaged speech manifest, found ${objectMatches.size}", objectMatches.size >= 600)
 
         var enCount = 0
         var esCount = 0
         val shaRegex = Regex("^[0-9a-f]{64}$")
         val stemRegex = Regex("^[0-9a-f]{24}$")
 
+        val hasher = MessageDigest.getInstance("SHA-256")
+        val hex = HexFormat.of()
         objectMatches.forEach { obj ->
             fun str(key: String): String =
                 Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(obj)?.groupValues?.get(1).orEmpty()
@@ -160,6 +156,10 @@ class SpeakingLabTest {
             assertTrue("Duration must be > 0 for $stem", durationMs > 0.0)
             assertTrue("Clipped peak $peak in $stem", peak < 0.99)
             assertEquals("Clipped samples in $stem", 0, clipped)
+            val clip = manifestFile.resolveSibling("$course/$stem.m4a")
+            assertTrue("Packaged clip missing for $stem", clip.isFile)
+            val digest = hasher.digest(clip.readBytes())
+            assertEquals("Packaged audio digest for $stem", sha, hex.formatHex(digest))
         }
 
         assertTrue("Expected >= 350 EN clips, got $enCount", enCount >= 350)

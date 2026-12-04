@@ -5,11 +5,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import br.app.lingo.core.LingoCard
 import br.app.lingo.domain.nutrition.ExtendedNutrient
 import br.app.lingo.domain.nutrition.Food
 import br.app.lingo.domain.nutrition.HouseholdMeasures
@@ -22,12 +26,17 @@ import java.util.UUID
 
 private data class FoodEdit(val source: Food?, val editing: Boolean)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FoodLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Unit, onChanged: () -> Unit) {
     val store = remember(db) { FoodStore(db) }
     val measureStore = remember(db) { PersonalMeasureStore(db) }
     var revision by remember { mutableIntStateOf(0) }
-    val metadata = remember(db, foods, revision) { store.allMetadata() }
+    val metadata = nutritionQuery(store, foods, revision = revision) { store.allMetadata() }
+    if (metadata == null) {
+        NutritionLoading()
+        return
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var favorites by rememberSaveable { mutableStateOf(false) }
     var edit by remember { mutableStateOf<FoodEdit?>(null) }
@@ -49,7 +58,7 @@ internal fun FoodLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Un
     val request = edit
     if (request != null) {
         val initial = request.source
-        LocalFoodForm(initial, initial?.let(store::metadata), request.editing, { edit = null }) { food, details ->
+        LocalFoodForm(initial, metadata[initial?.id.orEmpty()], request.editing, { edit = null }) { food, details ->
             store.save(food, details, request.editing)
             edit = null
             revision++
@@ -65,20 +74,22 @@ internal fun FoodLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Un
             onDismiss = { measureTarget = null }
         )
     }
-    val results = foods.filter { food ->
-        val details = metadata[food.id]
+    val results = remember(foods, metadata, query, favorites) {
         val q = query.trim()
-        (!favorites || details?.favorite == true) &&
-            (q.isEmpty() || QuickPortionStore.searchFoods(listOf(food), q).isNotEmpty() ||
-                details?.brand.orEmpty().contains(q, true))
+        val names = QuickPortionStore.searchFoods(foods, q).mapTo(hashSetOf()) { it.id }
+        foods.filter { food ->
+            val details = metadata[food.id]
+            (!favorites || details?.favorite == true) &&
+                (q.isEmpty() || food.id in names || details?.brand.orEmpty().contains(q, true))
+        }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             PageHeader("Biblioteca de alimentos", onBack)
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("Buscar por nome, marca ou código") })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { edit = FoodEdit(null, false) }) { Text("Cadastrar") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NutritionAction("Cadastrar produto", onClick = { edit = FoodEdit(null, false) })
                 OutlinedButton(onClick = { comparing = true }, enabled = foods.size >= 2) { Text("Comparar") }
                 FilterChip(selected = favorites, onClick = { favorites = !favorites }, label = { Text("Favoritos") })
             }
@@ -86,27 +97,47 @@ internal fun FoodLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Un
         items(results, key = { it.id }) { food ->
             val personal = food.id.startsWith("label-")
             val details = metadata[food.id]
-            Surface(onClick = { selected = food }) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                    Text(food.name, style = MaterialTheme.typography.titleMedium)
-                    Text(listOfNotNull(details?.brand?.takeIf { it.isNotBlank() }, food.category, food.preparation).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall)
-                    if (details != null) Text("Referência ${grams(details.portion)} ${details.unit} · ${grams(food.referenceGrams)} g",
-                        style = MaterialTheme.typography.bodySmall)
+            LingoCard(onClick = { selected = food }, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(food.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            listOfNotNull(details?.brand?.takeIf { it.isNotBlank() }, food.category, food.preparation).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Box {
+                        var showActions by remember { mutableStateOf(false) }
+                        IconButton(onClick = { showActions = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${food.name}")
+                        }
+                        DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                            if (personal) {
+                                DropdownMenuItem(text = { Text("Editar") }, onClick = {
+                                    showActions = false
+                                    edit = FoodEdit(food, true)
+                                })
+                                DropdownMenuItem(
+                                    text = { Text(if (details?.favorite == true) "Desfavoritar" else "Favoritar") },
+                                    onClick = {
+                                        showActions = false
+                                        store.favorite(food, details?.favorite != true)
+                                        revision++
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(text = { Text("Medidas") }, onClick = {
+                                showActions = false
+                                measureTarget = food
+                            })
+                            DropdownMenuItem(text = { Text("Duplicar") }, onClick = {
+                                showActions = false
+                                edit = FoodEdit(food, false)
+                            })
+                        }
+                    }
                 }
             }
-            Row {
-                if (personal) {
-                    TextButton(onClick = { edit = FoodEdit(food, true) }) { Text("Editar") }
-                    TextButton(onClick = {
-                        store.favorite(food, details?.favorite != true)
-                        revision++
-                    }) { Text(if (details?.favorite == true) "Desfavoritar" else "Favoritar") }
-                }
-                TextButton(onClick = { measureTarget = food }) { Text("Medidas") }
-                TextButton(onClick = { edit = FoodEdit(food, false) }) { Text("Duplicar") }
-            }
-            HorizontalDivider()
         }
         if (results.isEmpty()) item { Text("Nenhum alimento encontrado.") }
     }
