@@ -41,7 +41,7 @@ class Migration12Test {
         val personalVocabId: String
         val customRecipe = CustomRecipe(
             id = "recipe-11111111-2222-3333-4444-555555555555",
-            name = "Arroz e feijão 1.1",
+            name = "Arroz e feijÃ£o 1.1",
             category = "lunch",
             preparation = "Cozidos",
             yieldGrams = 330.0,
@@ -97,7 +97,7 @@ class Migration12Test {
 
         LingoDb(context, name).use { helper ->
             val db = helper.writableDatabase
-            assertEquals(3, db.version)
+            assertEquals(7, db.version)
             assertTrue(checkNoForeignKeyProblems(db))
 
             val learning = LearningStore(db)
@@ -121,7 +121,7 @@ class Migration12Test {
             // New v3 tables must exist, start empty, and persist writes cleanly
             assertTrue(PersonalMeasureStore(db).all().isEmpty())
             assertFalse(SpeakingPreferences.keepRecordings(db))
-            learning.saveDiagnostic("en", "A1 · Alimentação e compras", 8, 12)
+            learning.saveDiagnostic("en", "A1 Â· AlimentaÃ§Ã£o e compras", 8, 12)
             learning.recordErrorLog("en", "en-10-ex-1", ErrorCategory.SUBJECT_VERB_AGREEMENT, "grammar-en-do")
             learning.recordImmersion("story-en-park", "en", "story", 2)
             PersonalMeasureStore(db).save("T561", "Minha concha", "concha", 135.0)
@@ -130,8 +130,8 @@ class Migration12Test {
 
         LingoDb(context, name).use { helper ->
             val reopened = helper.writableDatabase
-            assertEquals(3, reopened.version)
-            assertEquals("A1 · Alimentação e compras", LearningStore(reopened).getDiagnostic("en")?.suggestedUnit)
+            assertEquals(7, reopened.version)
+            assertEquals("A1 Â· AlimentaÃ§Ã£o e compras", LearningStore(reopened).getDiagnostic("en")?.suggestedUnit)
             assertEquals(1, LearningStore(reopened).errorSummary("en")[ErrorCategory.SUBJECT_VERB_AGREEMENT])
             assertEquals(1, LearningStore(reopened).immersionProgress("en")["story-en-park"]?.completedCount)
             assertEquals(135.0, PersonalMeasureStore(reopened).forFood("T561").single().gramsPerUnit, 0.0)

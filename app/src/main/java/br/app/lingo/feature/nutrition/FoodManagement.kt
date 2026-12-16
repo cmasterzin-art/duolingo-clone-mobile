@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
@@ -12,8 +13,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import br.app.lingo.core.LingoCard
+import br.app.lingo.core.LingoEmptyState
+import br.app.lingo.core.LingoTopBar
 import br.app.lingo.domain.nutrition.ExtendedNutrient
 import br.app.lingo.domain.nutrition.Food
 import br.app.lingo.domain.nutrition.HouseholdMeasures
@@ -83,63 +87,64 @@ internal fun FoodLibrary(db: SQLiteDatabase, foods: List<Food>, onBack: () -> Un
                 (q.isEmpty() || food.id in names || details?.brand.orEmpty().contains(q, true))
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            PageHeader("Biblioteca de alimentos", onBack)
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Buscar por nome, marca ou código") })
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NutritionAction("Cadastrar produto", onClick = { edit = FoodEdit(null, false) })
-                OutlinedButton(onClick = { comparing = true }, enabled = foods.size >= 2) { Text("Comparar") }
-                FilterChip(selected = favorites, onClick = { favorites = !favorites }, label = { Text("Favoritos") })
+    Column(Modifier.fillMaxSize()) {
+        LingoTopBar("Biblioteca de alimentos", onBack)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                NutritionSearchField(query, { query = it }, "Buscar por nome, marca ou código")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NutritionAction("Cadastrar produto", onClick = { edit = FoodEdit(null, false) })
+                    OutlinedButton(onClick = { comparing = true }, enabled = foods.size >= 2) { Text("Comparar") }
+                    FilterChip(selected = favorites, onClick = { favorites = !favorites }, label = { Text("Favoritos") })
+                }
             }
-        }
-        items(results, key = { it.id }) { food ->
-            val personal = food.id.startsWith("label-")
-            val details = metadata[food.id]
-            LingoCard(onClick = { selected = food }, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(food.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            listOfNotNull(details?.brand?.takeIf { it.isNotBlank() }, food.category, food.preparation).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Box {
-                        var showActions by remember { mutableStateOf(false) }
-                        IconButton(onClick = { showActions = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${food.name}")
+            items(results, key = { it.id }) { food ->
+                val personal = food.id.startsWith("label-")
+                val details = metadata[food.id]
+                LingoCard(onClick = { selected = food }, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(food.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                listOfNotNull(details?.brand?.takeIf { it.isNotBlank() }, food.category, food.preparation).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
-                        DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                            if (personal) {
-                                DropdownMenuItem(text = { Text("Editar") }, onClick = {
-                                    showActions = false
-                                    edit = FoodEdit(food, true)
-                                })
-                                DropdownMenuItem(
-                                    text = { Text(if (details?.favorite == true) "Desfavoritar" else "Favoritar") },
-                                    onClick = {
-                                        showActions = false
-                                        store.favorite(food, details?.favorite != true)
-                                        revision++
-                                    }
-                                )
+                        Box {
+                            var showActions by remember { mutableStateOf(false) }
+                            IconButton(onClick = { showActions = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${food.name}")
                             }
-                            DropdownMenuItem(text = { Text("Medidas") }, onClick = {
-                                showActions = false
-                                measureTarget = food
-                            })
-                            DropdownMenuItem(text = { Text("Duplicar") }, onClick = {
-                                showActions = false
-                                edit = FoodEdit(food, false)
-                            })
+                            DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                                if (personal) {
+                                    DropdownMenuItem(text = { Text("Editar") }, onClick = {
+                                        showActions = false
+                                        edit = FoodEdit(food, true)
+                                    })
+                                    DropdownMenuItem(
+                                        text = { Text(if (details?.favorite == true) "Desfavoritar" else "Favoritar") },
+                                        onClick = {
+                                            showActions = false
+                                            store.favorite(food, details?.favorite != true)
+                                            revision++
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(text = { Text("Medidas") }, onClick = {
+                                    showActions = false
+                                    measureTarget = food
+                                })
+                                DropdownMenuItem(text = { Text("Duplicar") }, onClick = {
+                                    showActions = false
+                                    edit = FoodEdit(food, false)
+                                })
+                            }
                         }
                     }
                 }
             }
+            if (results.isEmpty()) item { LingoEmptyState("Nenhum alimento encontrado.", "Confira os favoritos ou limpe a busca.") }
         }
-        if (results.isEmpty()) item { Text("Nenhum alimento encontrado.") }
     }
 }
 
@@ -170,7 +175,7 @@ private fun LocalFoodForm(initial: Food?, metadata: FoodMetadata?, editing: Bool
         )
     }
     var showExtendedFields by rememberSaveable { mutableStateOf(false) }
-    var showAllExtendedPreview by remember { mutableStateOf(false) }
+    var showAllExtendedPreview by rememberSaveable { mutableStateOf(false) }
     var previewPortion by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -196,82 +201,87 @@ private fun LocalFoodForm(initial: Food?, metadata: FoodMetadata?, editing: Bool
     val methods = mapOf("unknown" to "Método desconhecido", "available" to "Carboidratos disponíveis",
         "total" to "Carboidratos totais")
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageHeader(if (editing) "Editar alimento" else "Cadastrar alimento", onBack) }
-        item {
-            LocalFoodField(name, { name = it }, "Nome")
-            LocalFoodField(brand, { brand = it }, "Marca opcional")
-            LocalFoodField(category, { category = it }, "Categoria")
-            LocalFoodField(preparation, { preparation = it }, "Estado de preparo")
-            LocalFoodField(source, { source = it }, "Fonte ou identificação do rótulo")
-            LocalFoodField(note, { note = it }, "Observações")
-        }
-        item {
-            Text("Porção de referência", style = MaterialTheme.typography.titleMedium)
-            WeightInput(quantity, { quantity = it }, "Quantidade")
-            LocalFoodField(unit, { unit = it }, "Unidade (g, mg, kg, mL, unidade…)")
-            if (units !in sameMassUnits) {
-                WeightInput(equivalence, { equivalence = it }, "Gramas por 1 $unit")
-                Text("Para volume ou medidas caseiras, informe a equivalência do alimento.",
-                    style = MaterialTheme.typography.bodySmall)
+    Column(Modifier.fillMaxSize()) {
+        LingoTopBar(if (editing) "Editar alimento" else "Cadastrar alimento", onBack)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                LocalFoodField(name, { name = it }, "Nome")
+                LocalFoodField(brand, { brand = it }, "Marca opcional")
+                LocalFoodField(category, { category = it }, "Categoria")
+                LocalFoodField(preparation, { preparation = it }, "Estado de preparo")
+                LocalFoodField(source, { source = it }, "Fonte ou identificação do rótulo")
+                LocalFoodField(note, { note = it }, "Observações")
             }
-            if (mass != null) Text("Referência calculada: ${grams(mass)} g")
-            Text("Composição na porção de referência", style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 12.dp))
-            Text("Campos vazios ficam indisponíveis.")
-            Box {
-                OutlinedButton(onClick = { menu = true }) { Text(methods.getValue(carbMethod)) }
-                DropdownMenu(menu, { menu = false }) {
-                    methods.forEach { (method, title) ->
-                        DropdownMenuItem(text = { Text(title) }, onClick = { carbMethod = method; menu = false })
+            item {
+                Text("Porção de referência", style = MaterialTheme.typography.titleMedium)
+                WeightInput(quantity, { quantity = it }, "Quantidade", imeAction = ImeAction.Next)
+                LocalFoodField(unit, { unit = it }, "Unidade (g, mg, kg, mL, unidade…)")
+                if (units !in sameMassUnits) {
+                    WeightInput(equivalence, { equivalence = it }, "Gramas por 1 $unit", imeAction = ImeAction.Next)
+                    Text("Para volume ou medidas caseiras, informe a equivalência do alimento.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                if (mass != null) Text("Referência calculada: ${grams(mass)} g")
+                Text("Composição na porção de referência", style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 12.dp))
+                Text("Campos vazios ficam indisponíveis.")
+                Box {
+                    OutlinedButton(onClick = { menu = true }) { Text(methods.getValue(carbMethod)) }
+                    DropdownMenu(menu, { menu = false }) {
+                        methods.forEach { (method, title) ->
+                            DropdownMenuItem(text = { Text(title) }, onClick = { carbMethod = method; menu = false })
+                        }
                     }
                 }
             }
-        }
-        items(5) { index ->
-            val title = if (index == 2) "Carboidratos" else nutrientNames[index]
-            OutlinedTextField(values[index], { newValue ->
-                values = ArrayList(values).apply { this[index] = newValue }
-            }, Modifier.fillMaxWidth(), label = { Text("$title (${if (index == 0) "kcal" else "g"})") },
-                singleLine = true, isError = nutrients[index] == null)
-        }
-        item {
-            TextButton(onClick = { showExtendedFields = !showExtendedFields }) {
-                Text(if (showExtendedFields) "Ocultar nutrientes estendidos do rótulo" else "Informar sódio, açúcares, saturadas e micronutrientes")
+            items(5) { index ->
+                val title = if (index == 2) "Carboidratos" else nutrientNames[index]
+                OutlinedTextField(values[index], { newValue ->
+                    values = ArrayList(values).apply { this[index] = newValue }
+                }, Modifier.fillMaxWidth(), label = { Text("$title (${if (index == 0) "kcal" else "g"})") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), isError = nutrients[index] == null)
             }
-        }
-        if (showExtendedFields) {
-            items(ExtendedNutrient.entries, key = { it.name }) { nutrient ->
-                val raw = extendedInputs.getValue(nutrient)
-                OutlinedTextField(
-                    value = raw,
-                    onValueChange = { updated -> extendedInputs = extendedInputs + (nutrient to updated) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("${nutrient.labelPt} (${nutrient.unit})") },
-                    singleLine = true,
-                    isError = extendedTokens[nutrient] == null
-                )
-            }
-        }
-        item {
-            Text("Prévia", style = MaterialTheme.typography.titleMedium)
-            WeightInput(previewPortion, { previewPortion = it }, "Porção para cálculo em gramas")
-            if (food != null) {
-                val serving = validMass(previewPortion) ?: if (previewPortion.isBlank()) food.referenceGrams else null
-                serving?.let {
-                    val ingredients = listOf(Ingredient(food, it))
-                    Text(summaryLine(Nutrition.totals(ingredients)))
-                    AvailableCarbs(ingredients)
-                    ExtendedNutrientsPreview(ingredients, showAllExtendedPreview) {
-                        showAllExtendedPreview = !showAllExtendedPreview
-                    }
+            item {
+                TextButton(onClick = { showExtendedFields = !showExtendedFields }) {
+                    Text(if (showExtendedFields) "Ocultar nutrientes estendidos do rótulo" else "Informar sódio, açúcares, saturadas e micronutrientes")
                 }
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = {
-                if (food == null || spec == null) error = "Confira os campos obrigatórios, a porção e os valores nutricionais."
-                else onSave(food, spec)
-            }) { Text("Salvar alimento") }
+            if (showExtendedFields) {
+                items(ExtendedNutrient.entries, key = { it.name }) { nutrient ->
+                    val raw = extendedInputs.getValue(nutrient)
+                    OutlinedTextField(
+                        value = raw,
+                        onValueChange = { updated -> extendedInputs = extendedInputs + (nutrient to updated) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("${nutrient.labelPt} (${nutrient.unit})") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        isError = extendedTokens[nutrient] == null
+                    )
+                }
+            }
+            item {
+                Text("Prévia", style = MaterialTheme.typography.titleMedium)
+                WeightInput(previewPortion, { previewPortion = it }, "Porção para cálculo em gramas")
+                if (food != null) {
+                    val serving = validMass(previewPortion) ?: if (previewPortion.isBlank()) food.referenceGrams else null
+                    serving?.let {
+                        val ingredients = listOf(Ingredient(food, it))
+                        Text(summaryLine(Nutrition.totals(ingredients)))
+                        AvailableCarbs(ingredients)
+                        if (showExtendedFields) {
+                            ExtendedNutrientsPreview(ingredients, showAllExtendedPreview) {
+                                showAllExtendedPreview = !showAllExtendedPreview
+                            }
+                        }
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(onClick = {
+                    if (food == null || spec == null) error = "Confira os campos obrigatórios, a porção e os valores nutricionais."
+                    else onSave(food, spec)
+                }) { Text("Salvar alimento") }
+            }
         }
     }
 }
@@ -287,8 +297,9 @@ private fun labelToken(raw: String): String? {
 }
 
 @Composable
-internal fun LocalFoodField(value: String, onChange: (String) -> Unit, label: String) {
-    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
+internal fun LocalFoodField(value: String, onChange: (String) -> Unit, label: String, imeAction: ImeAction = ImeAction.Next) {
+    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = imeAction))
 }
 
 internal fun exactDecimal(value: Double): String =
@@ -302,7 +313,7 @@ private fun FoodMeasuresDialog(
 ) {
     val official = remember(food.id) { HouseholdMeasures.forFood(food.id) }
     var revision by remember { mutableIntStateOf(0) }
-    val personal = remember(food.id, revision) { measureStore.forFood(food.id) }
+    val personal = nutritionQuery(measureStore, food.id, revision = revision) { measureStore.forFood(food.id) }
     var label by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("") }
     var gramsText by remember { mutableStateOf("") }
@@ -332,11 +343,11 @@ private fun FoodMeasuresDialog(
                 item {
                     HorizontalDivider()
                     Text("Minhas medidas calibradas", style = MaterialTheme.typography.titleSmall)
-                    if (personal.isEmpty()) {
-                        Text("Nenhuma calibração pessoal salva.", style = MaterialTheme.typography.bodySmall)
+                    if (personal != null && personal.isEmpty()) {
+                        LingoEmptyState("Nenhuma calibração pessoal salva.", "Adicione uma medida abaixo.")
                     }
                 }
-                items(personal, key = { it.id }) { item ->
+                items(personal.orEmpty(), key = { it.id }) { item ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("${item.label} (${item.unit}) · ${grams(item.gramsPerUnit)} g")
@@ -353,8 +364,8 @@ private fun FoodMeasuresDialog(
                     Text("Adicionar calibração pessoal", style = MaterialTheme.typography.titleSmall)
                     LocalFoodField(label, { label = it.take(80) }, "Nome (ex.: Minha concha)")
                     LocalFoodField(unit, { unit = it.take(40) }, "Unidade (ex.: concha)")
-                    WeightInput(gramsText, { gramsText = it }, "Gramas por 1 unidade")
-                    LocalFoodField(note, { note = it.take(120) }, "Observação opcional")
+                    WeightInput(gramsText, { gramsText = it }, "Gramas por 1 unidade", imeAction = ImeAction.Next)
+                    LocalFoodField(note, { note = it.take(120) }, "Observação opcional", ImeAction.Done)
                     TextButton(
                         enabled = label.isNotBlank() && unit.isNotBlank() && gramsValue != null,
                         onClick = {

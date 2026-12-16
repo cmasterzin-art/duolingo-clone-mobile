@@ -48,13 +48,14 @@ class QuickPortionStore(private val db: SQLiteDatabase) {
     ): QuickPortion = db.nutritionTransaction {
         require(grams.isFinite() && grams > 0.0)
         val cleanLabel = label.trim().ifEmpty { defaultLabel(grams) }
+        val portionId = portionId(food, cleanLabel, grams)
         val existing = query(
-            "food_id=? AND label=?",
-            arrayOf(food.id, cleanLabel),
-            "last_used DESC",
-            "1"
-        ).firstOrNull()
-        val id = existing?.id ?: "qp-${UUID.randomUUID()}"
+            "food_id=? AND label=? AND grams=?",
+            arrayOf(food.id, cleanLabel, grams.toString()),
+            "favorite DESC, last_used DESC",
+            null
+        ).firstOrNull { it.grams == grams && (it.id == portionId || it.id.startsWith("qp-")) }
+        val id = existing?.id ?: portionId
         val fav = favorite ?: existing?.favorite ?: false
         val item = QuickPortion(id, food.id, cleanLabel, grams, fav, stampMillis.coerceAtLeast(0L))
         upsert(item)
@@ -117,6 +118,13 @@ class QuickPortionStore(private val db: SQLiteDatabase) {
         }
 
     companion object {
+        // Version 4 has no source column. Keep the origin in the opaque ID and reuse legacy qp- rows.
+        internal fun portionId(food: Food, label: String, grams: Double): String {
+            val fields = listOf(food.id, food.source, food.code, food.version, label, grams.toString())
+            val key = fields.joinToString("") { "${it.length}:$it" }
+            return "qp2-" + UUID.nameUUIDFromBytes(key.toByteArray(Charsets.UTF_8))
+        }
+
         private val combiningMarks = Regex("\\p{Mn}+")
         private val normalizedFoodCache = java.util.Collections.synchronizedMap(
             java.util.WeakHashMap<Food, Array<String>>()

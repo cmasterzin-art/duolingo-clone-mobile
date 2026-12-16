@@ -9,7 +9,38 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import br.app.lingo.core.LingoTokens
+import br.app.lingo.core.lipOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,9 +95,13 @@ object EmbeddedSpeech {
             context.assets.openFd(m4aPath)
         } catch (m4aError: IOException) {
             try {
-                context.assets.openFd(legacyWavPath(course, text))
+                context.assets.openFd("reader/$course/${key(text)}.m4a")
             } catch (_: IOException) {
-                throw m4aError
+                try {
+                    context.assets.openFd(legacyWavPath(course, text))
+                } catch (_: IOException) {
+                    throw m4aError
+                }
             }
         }
     }
@@ -129,8 +164,6 @@ class AudioPlayerController(
         private set
     var isPlaying by mutableStateOf(false)
         private set
-    var playbackFailed by mutableStateOf(false)
-        private set
 
     val useBundled: Boolean get() = hasBundledAudio && !bundledFailed
     val canPlay: Boolean get() = useBundled || ttsReady
@@ -165,7 +198,6 @@ class AudioPlayerController(
                                     main.post {
                                         if (!disposed) {
                                             isPlaying = false
-                                            playbackFailed = true
                                             onError()
                                         }
                                     }
@@ -186,8 +218,14 @@ class AudioPlayerController(
     }
 
     fun play(speed: Float, onFallbackRequired: () -> Unit = {}) {
+        if (disposed) return
         stop()
         if (useBundled) {
+            fun fallback() {
+                releasePlayer()
+                bundledFailed = true
+                onFallbackRequired()
+            }
             try {
                 val next = EmbeddedSpeech.player(context, course, text)
                 mediaPlayer = next
@@ -198,29 +236,18 @@ class AudioPlayerController(
                             isPlaying = true
                             if (!prepared.isPlaying) prepared.start()
                         }.onFailure {
-                            isPlaying = false
-                            bundledFailed = true
-                            playbackFailed = true
-                            onFallbackRequired()
+                            fallback()
                         }
                     }
                 }
-                next.setOnCompletionListener {
-                    if (mediaPlayer === it && !disposed) isPlaying = false
-                }
-                next.setOnErrorListener { _, _, _ ->
-                    isPlaying = false
-                    bundledFailed = true
-                    playbackFailed = true
-                    onFallbackRequired()
+                next.setOnCompletionListener { if (mediaPlayer === it) releasePlayer() }
+                next.setOnErrorListener { failed, _, _ ->
+                    if (mediaPlayer === failed) fallback()
                     true
                 }
                 next.prepareAsync()
             } catch (_: Exception) {
-                isPlaying = false
-                bundledFailed = true
-                playbackFailed = true
-                onFallbackRequired()
+                fallback()
             }
         } else {
             val result = runCatching {
@@ -232,53 +259,20 @@ class AudioPlayerController(
             }.getOrNull()
             if (result != TextToSpeech.SUCCESS) {
                 isPlaying = false
-                playbackFailed = true
                 onFallbackRequired()
             }
         }
     }
 
-    fun playFile(file: File, speed: Float = 1f, onError: () -> Unit = {}) {
-        stop()
-        if (!file.exists() || file.length() <= 44L) {
-            onError()
-            return
-        }
-        try {
-            val next = EmbeddedSpeech.filePlayer(file)
-            mediaPlayer = next
-            next.setOnPreparedListener { prepared ->
-                if (mediaPlayer === prepared && !disposed) {
-                    runCatching {
-                        prepared.playbackParams = PlaybackParams().allowDefaults().setSpeed(speed)
-                        isPlaying = true
-                        if (!prepared.isPlaying) prepared.start()
-                    }.onFailure {
-                        isPlaying = false
-                        onError()
-                    }
-                }
-            }
-            next.setOnCompletionListener {
-                if (mediaPlayer === it && !disposed) isPlaying = false
-            }
-            next.setOnErrorListener { _, _, _ ->
-                isPlaying = false
-                onError()
-                true
-            }
-            next.prepareAsync()
-        } catch (_: Exception) {
-            isPlaying = false
-            onError()
-        }
+    private fun releasePlayer() {
+        val player = mediaPlayer
+        mediaPlayer = null
+        isPlaying = false
+        runCatching { player?.release() }
     }
 
     fun stop() {
-        isPlaying = false
-        runCatching { mediaPlayer?.stop() }
-        runCatching { mediaPlayer?.release() }
-        mediaPlayer = null
+        releasePlayer()
         if (ttsReady) {
             runCatching { tts?.stop() }
         }
@@ -318,43 +312,95 @@ fun rememberAudioPlayerController(
     return controller
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpeechControls(course: String, text: String) {
+fun SpeechControls(course: String, text: String, transcript: (@Composable () -> Unit)? = null) {
     var showScript by rememberSaveable(course, text) { mutableStateOf(false) }
     val controller = rememberAudioPlayerController(course, text) {
         showScript = true
     }
 
-    LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (controller.canPlay) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
-                    onClick = { controller.play(1f) { showScript = true } },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Ouvir frase", Modifier.padding(start = 4.dp))
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                SoundButton(
+                    size = 104.dp,
+                    slow = false,
+                    playing = controller.isPlaying,
+                    description = "Ouvir frase"
+                ) { controller.play(1f) { showScript = true } }
+                SoundButton(
+                    size = 68.dp,
+                    slow = true,
+                    playing = false,
+                    description = "Ouvir devagar"
+                ) { controller.play(0.75f) { showScript = true } }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showScript = !showScript }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                    Text(if (showScript) "Ocultar texto" else "Mostrar texto", fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(
-                    onClick = { controller.play(0.75f) { showScript = true } },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) { Text("Ouvir devagar") }
-            }
-            if (controller.isPlaying) {
-                LingoFeedbackBanner("Reproduzindo áudio", tone = LingoTone.Info)
-            }
-            TextButton(onClick = { showScript = !showScript }) {
-                Text(if (showScript) "Ocultar texto" else "Mostrar texto")
             }
         }
         if (!controller.canPlay || showScript) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Text(
-                    if (controller.canPlay) "Transcrição" else "Atividade de leitura · áudio indisponível",
-                    style = MaterialTheme.typography.labelLarge
+                    if (controller.canPlay) "Transcrição" else "Áudio indisponível neste aparelho: leia a frase",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(text, style = MaterialTheme.typography.titleLarge)
+                if (transcript == null) Text(text, style = MaterialTheme.typography.titleLarge) else transcript()
+            }
+        }
+    }
+}
+
+/** Chunky blue speaker button; the slow variant adds a small "0,75×" tag. */
+@Composable
+private fun SoundButton(
+    size: Dp,
+    slow: Boolean,
+    playing: Boolean,
+    description: String,
+    onClick: () -> Unit
+) {
+    val tokens = LingoTokens.colors
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val depth = 5.dp
+    val travel by animateDpAsState(if (pressed) depth else 0.dp, tween(70), label = "sound travel")
+    val pulse by animateFloatAsState(if (playing) 1.06f else 1f, tween(180), label = "sound pulse")
+    val shape = RoundedCornerShape(if (slow) 16.dp else 22.dp)
+    val face = tokens.sky
+    Box(
+        Modifier
+            .size(size, size + depth)
+            .graphicsLayer { scaleX = pulse; scaleY = pulse }
+            .clip(shape)
+            .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+    ) {
+        Box(Modifier.align(Alignment.BottomCenter).size(size).background(lipOf(face), shape))
+        Box(
+            Modifier.size(size).offset { IntOffset(0, travel.roundToPx()) }.background(face, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.size(size * 0.5f)) {
+                scale(this.size.width / 24f, this.size.height / 24f, Offset.Zero) {
+                    drawPath(Path().apply {
+                        moveTo(3f, 9f); lineTo(7f, 9f); lineTo(12f, 4.5f); lineTo(12f, 19.5f); lineTo(7f, 15f); lineTo(3f, 15f); close()
+                    }, Color.White)
+                    val wave = Stroke(2.2f, cap = StrokeCap.Round)
+                    drawArc(Color.White, -50f, 100f, false, Offset(10f, 8f), Size(8f, 8f), style = wave)
+                    if (!slow) drawArc(Color.White, -55f, 110f, false, Offset(9f, 4.5f), Size(14f, 15f), style = wave)
+                }
+            }
+            if (slow) {
+                Text(
+                    "0,75×",
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Black
+                )
             }
         }
     }

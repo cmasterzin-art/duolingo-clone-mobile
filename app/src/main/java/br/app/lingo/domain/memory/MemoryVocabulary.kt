@@ -168,4 +168,10 @@ object MemoryVocabulary {
         if (exercise.kind == Kind.PAIR) return null
         return entriesByExample[exerciseId.substringBefore('-') to normalizedAnswer(exercise.phrase.target)]
     }
+
+    // Completed steps survive a restart and are scoped to this session's sequence.
+    internal fun firstInSession(exerciseId: String, completed: List<String>): VocabularyEntry? {
+        val entry = forExercise(exerciseId) ?: return null
+        return entry.takeUnless { completed.any { forExercise(it)?.id == entry.id } }
+    }
 }

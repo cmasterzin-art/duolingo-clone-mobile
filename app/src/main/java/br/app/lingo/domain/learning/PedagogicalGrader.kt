@@ -1,7 +1,7 @@
 package br.app.lingo.domain.learning
 
+import br.app.lingo.domain.lexical.Lexicon
 import java.text.Normalizer
-import java.util.Locale
 
 enum class ErrorCategory(val labelPt: String) {
     SUBJECT_VERB_AGREEMENT("Concordância verbal"),
@@ -23,6 +23,25 @@ enum class GradeVerdict {
     CORRECT, VALID_VARIANT, MINOR_TYPO, GRAMMAR_ERROR, SEMANTIC_ERROR, UNDETERMINED
 }
 
+data class ReinforcementPrompt(
+    val promptPt: String,
+    val expectedTarget: String,
+    val acceptedVariants: List<String> = emptyList(),
+    val hint: String = ""
+)
+
+data class PedagogicalExplanation(
+    val title: String,
+    val ruleSummary: String,
+    val correctConstruction: String,
+    val comparativeExample: String,
+    val brazilianTip: String? = null,
+    val grammarNoteId: String? = null,
+    val reinforcement: ReinforcementPrompt? = null,
+    val essentialReason: String = ruleSummary,
+    val userAttempt: String = ""
+)
+
 data class GradeResult(
     val verdict: GradeVerdict,
     val accepted: Boolean,
@@ -30,7 +49,8 @@ data class GradeResult(
     val conceptId: String? = null,
     val explanation: String,
     val expectedAnswers: List<String>,
-    val matchedVariant: String? = null
+    val matchedVariant: String? = null,
+    val richExplanation: PedagogicalExplanation? = null
 )
 
 /**
@@ -44,7 +64,11 @@ object PedagogicalGrader {
         "esta" to "está", "tu" to "tú", "el" to "él", "si" to "sí",
         "como" to "cómo", "que" to "qué", "quien" to "quién", "donde" to "dónde",
         "cuando" to "cuándo", "cuanto" to "cuánto", "mas" to "más", "mi" to "mí",
-        "se" to "sé", "te" to "té", "de" to "dé", "solo" to "sólo"
+        "se" to "sé", "te" to "té", "de" to "dé", "aun" to "aún",
+        "cual" to "cuál", "cuales" to "cuáles", "quienes" to "quiénes",
+        "cuantos" to "cuántos", "cuanta" to "cuánta", "cuantas" to "cuántas",
+        "hablo" to "habló", "trabajo" to "trabajó", "estudio" to "estudió",
+        "llego" to "llegó", "compro" to "compró", "tomo" to "tomó"
     )
 
     private val enArticles = setOf("a", "an", "the")
@@ -334,6 +358,117 @@ object PedagogicalGrader {
         "fue" to setOf("iba", "es", "está", "estuvo"), "iba" to setOf("fue", "va")
     )
 
+    // Keep expansion local to grading. normalizedAnswer also feeds persistent card IDs.
+    private val contractions = mapOf("m" to "am", "re" to "are", "ll" to "will", "ve" to "have")
+    private val shortS = setOf("he", "she", "it", "there", "here", "that", "who", "what", "where", "when", "why", "how")
+    private val participles = setOf(
+        "been", "gone", "done", "got", "gotten", "had", "seen", "eaten", "drunk", "taken", "given",
+        "written", "spoken", "known", "made", "read", "left", "bought", "brought", "found", "met",
+        "lost", "sent", "said", "told", "heard", "forgotten", "come", "run", "won", "sold", "slept",
+        "broken", "chosen", "driven", "flown", "worn", "paid", "thought", "felt", "kept", "built",
+        "put", "cut", "set", "begun", "become", "caught", "taught", "fallen", "risen",
+        "sung", "swum", "grown", "shown", "understood", "spent", "stood", "sat", "woken"
+    )
+
+    private fun expandEnglish(tokens: List<String>): List<String> = buildList {
+        tokens.forEach { word ->
+            val stem = word.substringBeforeLast('\'')
+            val suffix = word.substringAfterLast('\'', "")
+            when {
+                word == "cannot" || word == "can't" -> { add("can"); add("not") }
+                word == "won't" -> { add("will"); add("not") }
+                word == "shan't" -> { add("shall"); add("not") }
+                word.endsWith("n't") -> { add(word.dropLast(3)); add("not") }
+                suffix in contractions -> { add(stem); add(contractions.getValue(suffix)) }
+                suffix == "d" || (suffix == "s" && stem in shortS) -> { add(stem); add("'$suffix") }
+                else -> add(word)
+            }
+        }
+    }
+
+    // A participle can also be an adjective ("she's tired") or a base verb ("I'd read").
+    // Use the other side to resolve these cases without expanding possessive nouns.
+    private val modifiers = setOf("already", "just", "never", "not", "ever", "always", "recently")
+    private fun resolveAuxiliaries(tokens: List<String>, other: List<String>): List<String> {
+        if ("'s" !in tokens && "'d" !in tokens) return tokens
+        return tokens.mapIndexed { index, token ->
+            if (token != "'s" && token != "'d") return@mapIndexed token
+            val verb = tokens.asSequence().drop(index + 1).firstOrNull { it !in modifiers }
+            val perfect = verb in participles || (verb != null && verb.length > 3 && verb.endsWith("ed"))
+            val expanded = other.getOrNull(index)
+            when {
+                token == "'s" -> if (perfect && (expanded == "has" || verb == "been")) "has" else "is"
+                verb in setOf("read", "come", "become", "run", "put", "cut", "set") && expanded == "would" -> "would"
+                perfect || verb == "better" || (verb == null && expanded == "had") -> "had"
+                else -> "would"
+            }
+        }
+    }
+
+    private val enMovable = setOf("today", "tomorrow", "yesterday", "now", "please")
+    private val esMovable = setOf("hoy", "mañana", "manana", "ayer", "ahora")
+    private val subjects = setOf("yo", "tú", "tu", "él", "el", "ella", "nosotros", "nosotras", "vosotros", "vosotras", "ellos", "ellas")
+    private val clitics = setOf("no", "me", "te", "se", "nos", "os", "lo", "la", "le", "les", "los", "las")
+
+    private fun optionalSubject(tokens: List<String>): Boolean {
+        val subject = tokens.firstOrNull() ?: return false
+        if (subject !in subjects) return false
+        val verb = tokens.drop(1).firstOrNull { it !in clitics } ?: return false
+        // Unaccented el/tu may be a determiner. Never drop it before an arbitrary noun.
+        if (subject == "el" || subject == "tu") {
+            if (esVerbAgreementGroups.none { verb in it } && verb !in setOf("hace", "haces", "sabe", "sabes", "bebe", "bebes")) return false
+        }
+        return when (subject) {
+            "yo" -> verb.last() in "oéí" || verb.endsWith("aba") || verb.endsWith("ía") ||
+                verb in setOf("soy", "voy", "estoy", "doy", "he", "era", "fui", "tuve", "hice", "dije", "vine", "pude", "puse")
+            "tú", "tu" -> verb.endsWith("ste") ||
+                (verb.endsWith("s") && !verb.endsWith("mos") && !verb.endsWith("is") && verb != "es")
+            "nosotros", "nosotras" -> verb.endsWith("mos")
+            "vosotros", "vosotras" -> verb.endsWith("is")
+            "ellos", "ellas" -> verb.endsWith("n")
+            else -> verb.last() in "aeóá" || verb in setOf("es", "dijo", "hizo", "vino", "dio", "vio", "tuvo", "pudo", "puso")
+        }
+    }
+
+    private fun canonical(course: String, normalized: String, isDictation: Boolean = false): List<String> {
+        val words = tokenize(normalized)
+        val tokens = if (course == "en") expandEnglish(words) else words
+        if (isDictation) return tokens
+        val movable = if (course == "es") esMovable else enMovable
+        val prefix = when {
+            tokens.firstOrNull() in movable -> 1
+            course == "es" && tokens.take(2) == listOf("por", "favor") -> 2
+            else -> 0
+        }
+        return if (prefix == 0) tokens else tokens.drop(prefix) + tokens.take(prefix)
+    }
+
+    private data class Comparison(val expected: List<String>, val actual: List<String>) {
+        val differences get() = expected.zip(actual).filter { (e, u) -> e != u }
+    }
+
+    private fun align(
+        course: String,
+        expected: List<String>,
+        actual: List<String>,
+        isDictation: Boolean = false
+    ): Comparison {
+        if (course == "en") return Comparison(resolveAuxiliaries(expected, actual), resolveAuxiliaries(actual, expected))
+        if (course == "es" && !isDictation) {
+            if (expected.size == actual.size + 1 && optionalSubject(expected)) return Comparison(expected.drop(1), actual)
+            if (actual.size == expected.size + 1 && optionalSubject(actual)) return Comparison(expected, actual.drop(1))
+        }
+        return Comparison(expected, actual)
+    }
+
+    private fun contrast(e: String, u: String) = spanishAccentPairs[u] == e || spanishAccentPairs[e] == u
+
+    internal fun equivalent(course: String, expected: String, actual: String): Boolean {
+        val pair = align(course, canonical(course, expected), canonical(course, actual))
+        return pair.expected == pair.actual || (course == "es" && pair.expected.size == pair.actual.size &&
+            pair.differences.all { (e, u) -> stripAccents(e) == stripAccents(u) && !contrast(e, u) })
+    }
+
     fun grade(exercise: Exercise, userInput: String): GradeResult {
         val courseId = exercise.id.substringBefore('-')
         val concept = exercise.resolvedConceptId
@@ -356,6 +491,16 @@ object PedagogicalGrader {
                 conceptId = concept.ifBlank { null },
                 explanation = exercise.phrase.note.ifBlank { "Confira os pares ou digite uma resposta." },
                 expectedAnswers = expectedList
+            )
+        }
+        if (exercise.kind == Kind.MINIMAL_PAIR) {
+            val heard = exercise.phrase.target
+            val correct = normInput == normalizedAnswer(heard)
+            return GradeResult(
+                if (correct) GradeVerdict.CORRECT else GradeVerdict.SEMANTIC_ERROR, correct,
+                conceptId = concept.ifBlank { null },
+                explanation = "Você ouviu “$heard”; escolheu “${userInput.trim()}”.",
+                expectedAnswers = listOf(heard), matchedVariant = heard.takeIf { correct }
             )
         }
         if (exercise.kind in setOf(Kind.CHOICE, Kind.LISTEN, Kind.READING)) {
@@ -384,12 +529,13 @@ object PedagogicalGrader {
             return GradeResult(
                 verdict = GradeVerdict.SEMANTIC_ERROR,
                 accepted = false,
-                errorCategory = ErrorCategory.VOCABULARY,
+                errorCategory = null,
                 conceptId = concept.ifBlank { null },
                 explanation = exercise.phrase.note.ifBlank { "Revise o significado desta expressão." },
                 expectedAnswers = expectedList
             )
         }
+        val isDictation = exercise.kind == Kind.DICTATION || exercise.kind == Kind.CONTEXT_DICTATION
         val alts = if (exercise.kind in setOf(Kind.GAP, Kind.DIALOGUE_GAP) && exercise.phrase.gap.isNotBlank()) {
             exercise.gapAlternatives()
         } else {
@@ -401,7 +547,8 @@ object PedagogicalGrader {
             alternatives = alts,
             userInput = userInput,
             note = exercise.phrase.note,
-            conceptId = concept
+            conceptId = concept,
+            isDictation = isDictation
         )
     }
 
@@ -411,7 +558,8 @@ object PedagogicalGrader {
         alternatives: List<String>,
         userInput: String,
         note: String = "",
-        conceptId: String = ""
+        conceptId: String = "",
+        isDictation: Boolean = false
     ): GradeResult {
         val expectedList = (listOf(expectedPrimary) + alternatives).filter { it.isNotBlank() }.distinct()
         val resolvedConcept = conceptId.ifBlank { null }
@@ -454,52 +602,74 @@ object PedagogicalGrader {
             )
         }
 
-        val usrTokens = tokenize(normInput)
-
-        // 3. Strict minor typo check against primary and alternatives
-        for (candidate in expectedList) {
-            val expTokens = tokenize(normalizedAnswer(candidate))
-            val typo = checkStrictMinorTypo(courseId, expTokens, usrTokens)
-            if (typo != null) {
-                return GradeResult(
-                    verdict = GradeVerdict.MINOR_TYPO,
-                    accepted = true,
-                    errorCategory = null,
-                    conceptId = resolvedConcept,
-                    explanation = "Pequeno erro de digitação em “${typo.first}” (esperado: “${typo.second}”). ${note}".trim(),
-                    expectedAnswers = expectedList,
-                    matchedVariant = candidate
-                )
+        val actual = canonical(courseId, normInput, isDictation)
+        val candidates = expectedList.associateWith {
+            align(courseId, canonical(courseId, normalizedAnswer(it), isDictation), actual, isDictation)
+        }
+        for ((candidate, pair) in candidates) {
+            if (pair.expected == pair.actual) {
+                return GradeResult(GradeVerdict.VALID_VARIANT, true, conceptId = resolvedConcept,
+                    explanation = note.ifBlank { "Variante aceita." }, expectedAnswers = expectedList,
+                    matchedVariant = candidate)
             }
         }
 
-        // 4. Select best-matching candidate for deterministic diagnosis
-        val bestCandidate = expectedList.minByOrNull { candidate ->
-            candidateDistance(tokenize(normalizedAnswer(candidate)), usrTokens)
-        } ?: expectedPrimary
-        val expNorm = normalizedAnswer(bestCandidate)
-        val expTokens = tokenize(expNorm)
-
-        // 5. Check accentuation (exact same base characters, differs only in diacritics)
-        if (stripAccents(normInput) == stripAccents(expNorm) && normInput != expNorm) {
-            val diffAccentPair = usrTokens.zip(expTokens)
-                .firstOrNull { (u, e) -> u != e && stripAccents(u) == stripAccents(e) }
-            val detail = diffAccentPair?.let { (u, e) ->
-                if (spanishAccentPairs[u] == e || spanishAccentPairs[e] == u) {
-                    "Em espanhol, “$u” e “$e” têm funções diferentes. Use “$e” neste contexto."
-                } else {
-                    "Atenção à acentuação em “$e” (você escreveu “$u”)."
-                }
-            } ?: "Atenção aos acentos gráficos da resposta esperada."
+        // Check every changed word. One harmless omission cannot hide a contrast elsewhere.
+        val accents = candidates.filterValues { pair ->
+            pair.expected.size == pair.actual.size &&
+                pair.differences.all { (e, u) -> stripAccents(e) == stripAccents(u) }
+        }
+        if (accents.isNotEmpty()) {
+            val match = accents.entries.firstOrNull { (_, pair) ->
+                pair.differences.none { (e, u) -> contrast(e, u) }
+            } ?: accents.entries.first()
+            val changes = match.value.differences
+            val conflict = changes.firstOrNull { (e, u) -> contrast(e, u) }
+            val (e, u) = conflict ?: changes.first()
+            val detail = if (conflict != null) {
+                "Em espanhol, “$u” e “$e” têm funções diferentes. Use “$e” neste contexto."
+            } else {
+                "Atenção à acentuação em “$e” (você escreveu “$u”)."
+            }
+            val accepted = conflict == null
+            val rich = if (conflict != null) {
+                PedagogicalExplanation(
+                    title = "Acento diferencial em espanhol (“$u” × “$e”)",
+                    ruleSummary = detail,
+                    correctConstruction = match.key,
+                    comparativeExample = "Compare: “$u” (sem acento) × “$e” (com acento).",
+                    brazilianTip = "Em espanhol, a tilde diacrítica diferencia palavras de classes ou tempos diferentes (ex.: esta/está, tu/tú, hablo/habló).",
+                    grammarNoteId = "grammar-es-preguntas"
+                )
+            } else null
             return GradeResult(
-                verdict = GradeVerdict.GRAMMAR_ERROR,
-                accepted = false,
-                errorCategory = ErrorCategory.ACCENTUATION,
-                conceptId = resolvedConcept ?: if (courseId == "es") "grammar-es-preguntas" else null,
-                explanation = listOf(detail, note).filter { it.isNotBlank() }.joinToString(" "),
-                expectedAnswers = expectedList
+                verdict = if (accepted) GradeVerdict.MINOR_TYPO else GradeVerdict.GRAMMAR_ERROR,
+                accepted = accepted,
+                errorCategory = if (accepted) null else ErrorCategory.ACCENTUATION,
+                conceptId = resolvedConcept,
+                explanation = "$detail $note".trim(),
+                expectedAnswers = expectedList,
+                matchedVariant = match.key.takeIf { accepted },
+                richExplanation = rich
             )
         }
+
+        for ((candidate, pair) in candidates) {
+            val typo = checkStrictMinorTypo(courseId, pair.expected, pair.actual) ?: continue
+            return GradeResult(
+                verdict = GradeVerdict.MINOR_TYPO,
+                accepted = true,
+                conceptId = resolvedConcept,
+                explanation = "Pequeno erro de digitação em “${typo.first}” (esperado: “${typo.second}”). $note".trim(),
+                expectedAnswers = expectedList,
+                matchedVariant = candidate
+            )
+        }
+
+        val best = candidates.minByOrNull { (_, pair) -> candidateDistance(pair.expected, pair.actual) }
+        val bestCandidate = best?.key ?: expectedPrimary
+        val expTokens = best?.value?.expected.orEmpty()
+        val usrTokens = best?.value?.actual ?: actual
 
         // 6. Relevance / confidence gate (prevent diagnosing unrelated text or gibberish)
         if (!passesRelevanceGate(courseId, expTokens, usrTokens)) {
@@ -522,7 +692,11 @@ object PedagogicalGrader {
             note = note,
             conceptId = resolvedConcept,
             expectedList = expectedList
-        )?.let { return it }
+        )?.let { res ->
+            return if (res.richExplanation != null) {
+                res.copy(richExplanation = res.richExplanation.copy(userAttempt = userInput.trim()))
+            } else res
+        }
 
         // 8. Fallback: never invent a diagnosis
         return GradeResult(
@@ -555,7 +729,9 @@ object PedagogicalGrader {
         if (u in blockedTypoWords || e in blockedTypoWords) return null
         if ((u to e) in semanticContrastPairs) return null
         if (isGrammaticalInflectionDiff(courseId, u, e)) return null
-        if (u in knownRealWordsByCourse[courseId].orEmpty()) return null
+        if (u.count { it == 'ñ' } != e.count { it == 'ñ' }) return null
+        if ('\'' in u || '\'' in e) return null
+        if (Lexicon.isKnownForm(courseId, u) || u in knownRealWordsByCourse[courseId].orEmpty()) return null
         return u to e
     }
 
@@ -656,13 +832,25 @@ object PedagogicalGrader {
         conceptId: String?,
         expectedList: List<String>
     ): GradeResult? {
-        fun grammarResult(cat: ErrorCategory, msg: String, defaultConcept: String? = null) = GradeResult(
+        fun grammarResult(
+            cat: ErrorCategory,
+            msg: String,
+            defaultConcept: String? = null,
+            rich: PedagogicalExplanation? = null
+        ) = GradeResult(
             verdict = GradeVerdict.GRAMMAR_ERROR,
             accepted = false,
             errorCategory = cat,
             conceptId = conceptId ?: defaultConcept,
             explanation = listOf(msg, note).filter { it.isNotBlank() }.joinToString(" ").trim(),
-            expectedAnswers = expectedList
+            expectedAnswers = expectedList,
+            richExplanation = rich ?: buildCategoryExplanation(
+                courseId = courseId,
+                category = cat,
+                bestCandidate = bestCandidate,
+                ruleSummary = msg,
+                grammarNoteId = conceptId ?: defaultConcept
+            )
         )
 
         fun semanticResult(msg: String, defaultConcept: String? = null) = GradeResult(
@@ -824,10 +1012,23 @@ object PedagogicalGrader {
 
                 // 3a. SUBJECT_VERB_AGREEMENT
                 if (isSubjectVerbAgreementError(courseId, u, e, expTokens, idx)) {
+                    val isEnThirdNeg = courseId == "en" && u == "do" && e == "does" && expTokens.getOrNull(idx + 1) == "not"
+                    val isEnThirdDo = courseId == "en" && u == "do" && e == "does"
+                    val baseVerb = if (isEnThirdNeg) expTokens.getOrNull(idx + 2) else expTokens.getOrNull(idx + 1)
+                    val msg = when {
+                        isEnThirdNeg ->
+                            "Na 3ª pessoa do singular (he/she/it), use “doesn't” (ou “does not”) em vez de “don't”. O verbo principal fica na forma base${baseVerb?.let { " (“$it”)" }.orEmpty()}."
+                        isEnThirdDo ->
+                            "Com he, she ou it no presente, o auxiliar é “does” em vez de “do”."
+                        else ->
+                            "Erro de concordância verbal: com este sujeito, use “$e” em vez de “$u”."
+                    }
+                    val rich = buildAgreementExplanation(courseId, u, e, bestCandidate, expTokens, idx, msg)
                     return grammarResult(
                         ErrorCategory.SUBJECT_VERB_AGREEMENT,
-                        "Erro de concordância verbal: com este sujeito, use “$e” em vez de “$u”.",
-                        if (courseId == "en") "grammar-en-be" else "grammar-es-cuanto"
+                        msg,
+                        if (isEnThirdDo) "grammar-en-do" else if (courseId == "en") "grammar-en-be" else "grammar-es-cuanto",
+                        rich = rich
                     )
                 }
 
@@ -1071,10 +1272,260 @@ object PedagogicalGrader {
         return false
     }
 
+    private fun buildAgreementExplanation(
+        courseId: String,
+        u: String,
+        e: String,
+        bestCandidate: String,
+        expTokens: List<String>,
+        idx: Int,
+        ruleSummary: String
+    ): PedagogicalExplanation {
+        if (courseId == "en") {
+            if (u == "do" && e == "does" && expTokens.getOrNull(idx + 1) == "not") {
+                return PedagogicalExplanation(
+                    title = "Negação na 3ª pessoa (doesn't)",
+                    ruleSummary = ruleSummary,
+                    correctConstruction = bestCandidate,
+                    comparativeExample = "I / You / We / They don't like coffee.  ×  He / She / It doesn't like coffee.",
+                    brazilianTip = "Em português usamos “não” para todas as pessoas; em inglês, he/she/it exige “doesn't” e o verbo principal não ganha -s.",
+                    grammarNoteId = "grammar-en-do",
+                    reinforcement = ReinforcementPrompt(
+                        promptPt = "Reforço rápido: traduza “Ele não gosta de chá.”",
+                        expectedTarget = "He doesn't like tea.",
+                        acceptedVariants = listOf("He does not like tea."),
+                        hint = "Use doesn't com he e mantenha like na forma base."
+                    )
+                )
+            }
+            if (u in setOf("am", "is", "are") && e in setOf("am", "is", "are")) {
+                return PedagogicalExplanation(
+                    title = "Concordância do verbo be (am / is / are)",
+                    ruleSummary = ruleSummary,
+                    correctConstruction = bestCandidate,
+                    comparativeExample = "I am ready.  ·  She is ready.  ·  They are ready.",
+                    brazilianTip = "Em inglês, o sujeito é sempre obrigatório e define a forma de be: I → am, he/she/it → is, you/we/they → are.",
+                    grammarNoteId = "grammar-en-be",
+                    reinforcement = ReinforcementPrompt(
+                        promptPt = "Reforço rápido: traduza “Ela está pronta.”",
+                        expectedTarget = "She is ready.",
+                        acceptedVariants = listOf("She's ready."),
+                        hint = "Com she, use is."
+                    )
+                )
+            }
+            if (u in setOf("have", "has") && e in setOf("have", "has")) {
+                return PedagogicalExplanation(
+                    title = "Concordância de have / has",
+                    ruleSummary = ruleSummary,
+                    correctConstruction = bestCandidate,
+                    comparativeExample = "I have a ticket.  ×  She has a ticket.",
+                    brazilianTip = "Use has apenas com he, she, it ou substantivo no singular.",
+                    grammarNoteId = "grammar-en-be",
+                    reinforcement = ReinforcementPrompt(
+                        promptPt = "Reforço rápido: traduza “Ele tem uma pergunta.”",
+                        expectedTarget = "He has a question.",
+                        hint = "Com he, use has."
+                    )
+                )
+            }
+            if (isEnglishThirdPersonPair(u, e)) {
+                return PedagogicalExplanation(
+                    title = "Terceira pessoa no presente simples (-s / -es)",
+                    ruleSummary = ruleSummary,
+                    correctConstruction = bestCandidate,
+                    comparativeExample = "I work here.  ×  She works here.",
+                    brazilianTip = "No presente afirmativo em inglês, verbos com he/she/it recebem -s, -es ou -ies.",
+                    grammarNoteId = "grammar-en-do",
+                    reinforcement = ReinforcementPrompt(
+                        promptPt = "Reforço rápido: traduza “Ela trabalha aqui.”",
+                        expectedTarget = "She works here.",
+                        hint = "Acrescente -s ao verbo com she."
+                    )
+                )
+            }
+        } else if (courseId == "es") {
+            return PedagogicalExplanation(
+                title = "Concordância verbal em espanhol",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "Yo hablo español.  ·  Él habla español.  ·  Ellos hablan español.",
+                brazilianTip = "Em espanhol, a terminação verbal muda conforme a pessoa e o número do sujeito (singular × plural).",
+                grammarNoteId = "grammar-es-cuanto"
+            )
+        }
+        return PedagogicalExplanation(
+            title = ErrorCategory.SUBJECT_VERB_AGREEMENT.labelPt,
+            ruleSummary = ruleSummary,
+            correctConstruction = bestCandidate,
+            comparativeExample = "Forma esperada: “$bestCandidate”.",
+            grammarNoteId = if (courseId == "en") "grammar-en-be" else "grammar-es-cuanto"
+        )
+    }
+
+    private fun buildCategoryExplanation(
+        courseId: String,
+        category: ErrorCategory,
+        bestCandidate: String,
+        ruleSummary: String,
+        grammarNoteId: String?
+    ): PedagogicalExplanation = when (category) {
+        ErrorCategory.INTERROGATIVE -> if (courseId == "en") {
+            PedagogicalExplanation(
+                title = "Perguntas em inglês (auxiliar antes do sujeito)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "You live here.  →  Do you live here?  ·  Where do you live?",
+                brazilianTip = "Em português basta a entonação para perguntar; em inglês, é obrigatório colocar do/does/did ou be antes do sujeito.",
+                grammarNoteId = grammarNoteId ?: "grammar-en-do",
+                reinforcement = ReinforcementPrompt(
+                    promptPt = "Reforço rápido: traduza “Onde você mora?”",
+                    expectedTarget = "Where do you live?",
+                    hint = "Use Where + do + you + live."
+                )
+            )
+        } else {
+            PedagogicalExplanation(
+                title = "Perguntas em espanhol",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "¿Dónde vives?  ·  ¿Cuánto cuesta el café?",
+                brazilianTip = "Pronomes interrogativos em espanhol sempre levam acento gráfico (qué, dónde, cuándo, cómo, cuánto).",
+                grammarNoteId = grammarNoteId ?: "grammar-es-preguntas"
+            )
+        }
+
+        ErrorCategory.NEGATION -> if (courseId == "en") {
+            PedagogicalExplanation(
+                title = "Negação em inglês (don't / doesn't / didn't)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "I don't understand.  ·  She doesn't work today.  ·  I am not late.",
+                brazilianTip = "Não traduza “não” como “no” antes de verbos em inglês: use don't/doesn't/didn't (ou not após be/auxiliar).",
+                grammarNoteId = grammarNoteId ?: "grammar-en-do",
+                reinforcement = ReinforcementPrompt(
+                    promptPt = "Reforço rápido: traduza “Eu não entendo.”",
+                    expectedTarget = "I don't understand.",
+                    acceptedVariants = listOf("I do not understand."),
+                    hint = "Use don't antes de understand."
+                )
+            )
+        } else {
+            PedagogicalExplanation(
+                title = "Negação em espanhol (“no” antes do verbo)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "No entiendo.  ·  Ella no trabaja hoy.",
+                brazilianTip = "Em espanhol, basta colocar “no” imediatamente antes do verbo conjugado.",
+                grammarNoteId = grammarNoteId ?: "grammar-es-preguntas"
+            )
+        }
+
+        ErrorCategory.ARTICLES -> if (courseId == "en") {
+            PedagogicalExplanation(
+                title = "Artigos em inglês (a / an / the)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "a coffee (som de consoante)  ×  an apple (som de vogal)  ·  the menu",
+                brazilianTip = "Use “a” antes de som consonantal e “an” antes de som vocálico. Profissões em inglês também pedem a/an (I am a teacher).",
+                grammarNoteId = grammarNoteId ?: "grammar-en-a",
+                reinforcement = ReinforcementPrompt(
+                    promptPt = "Reforço rápido: traduza “uma maçã”",
+                    expectedTarget = "an apple",
+                    hint = "Apple começa com som de vogal."
+                )
+            )
+        } else {
+            PedagogicalExplanation(
+                title = "Artigos em espanhol (el / la / los / las)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "el café (masc.)  ×  la cuenta (fem.)",
+                brazilianTip = "Confira o gênero do substantivo em espanhol: algumas palavras mudam de gênero em relação ao português (ex.: la leche, el viaje).",
+                grammarNoteId = grammarNoteId
+            )
+        }
+
+        ErrorCategory.PREPOSITION -> if (courseId == "en") {
+            PedagogicalExplanation(
+                title = "Preposições em inglês (in / on / at / to)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "at 8:00 (horário)  ·  on Monday (dia)  ·  in July (mês)",
+                brazilianTip = "Em português “em/no/na” cobre vários casos; em inglês, horários usam at, dias e superfícies usam on, e meses/cidades/espaços fechados usam in.",
+                grammarNoteId = grammarNoteId ?: "grammar-en-time"
+            )
+        } else {
+            PedagogicalExplanation(
+                title = "Preposições em espanhol (en / a / de / por / para)",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "Voy a la estación.  ·  Estoy en el hotel.",
+                brazilianTip = "Movimento/destino usa “a” (ir a); localização estática usa “en” (estar en).",
+                grammarNoteId = grammarNoteId
+            )
+        }
+
+        ErrorCategory.CONJUGATION -> if (courseId == "es" && ruleSummary.contains("ser e estar")) {
+            PedagogicalExplanation(
+                title = "Ser × Estar em espanhol",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "Soy de Brasil (origem/identidade)  ×  El hotel está aquí (localização).",
+                brazilianTip = "Em espanhol, localização geográfica — mesmo fixa, como um banco ou estação — usa sempre “estar”, e não “ser”.",
+                grammarNoteId = "grammar-es-ser",
+                reinforcement = ReinforcementPrompt(
+                    promptPt = "Reforço rápido: traduza “O hotel fica aqui.”",
+                    expectedTarget = "El hotel está aquí.",
+                    hint = "Para localização em espanhol, use está."
+                )
+            )
+        } else {
+            PedagogicalExplanation(
+                title = "Conjugação e tempo verbal",
+                ruleSummary = ruleSummary,
+                correctConstruction = bestCandidate,
+                comparativeExample = "Construção esperada: “$bestCandidate”.",
+                brazilianTip = if (courseId == "en") {
+                    "Verbos irregulares no passado em inglês têm forma própria (go → went, buy → bought) e voltam à forma base após didn't."
+                } else {
+                    "Verifique o radical e a terminação do tempo verbal em espanhol."
+                },
+                grammarNoteId = grammarNoteId
+            )
+        }
+
+        ErrorCategory.WORD_ORDER -> PedagogicalExplanation(
+            title = "Ordem das palavras",
+            ruleSummary = ruleSummary,
+            correctConstruction = bestCandidate,
+            comparativeExample = if (courseId == "en") "a small room (adjetivo + substantivo)  ×  um quarto pequeno" else "Ordem esperada: “$bestCandidate”.",
+            brazilianTip = if (courseId == "en") "Em inglês, o adjetivo quase sempre antecede o substantivo." else null,
+            grammarNoteId = grammarNoteId
+        )
+
+        ErrorCategory.PRONOUNS -> PedagogicalExplanation(
+            title = "Pronomes e possessivos",
+            ruleSummary = ruleSummary,
+            correctConstruction = bestCandidate,
+            comparativeExample = if (courseId == "en") "my ticket · your seat · her bag" else "mi boleto · tu asiento · su maleta",
+            brazilianTip = if (courseId == "en") "Em inglês, os possessivos (my, your, his, her) não variam em gênero nem plural do objeto." else null,
+            grammarNoteId = grammarNoteId
+        )
+
+        else -> PedagogicalExplanation(
+            title = category.labelPt,
+            ruleSummary = ruleSummary,
+            correctConstruction = bestCandidate,
+            comparativeExample = "Construção esperada: “$bestCandidate”.",
+            grammarNoteId = grammarNoteId
+        )
+    }
+
     private fun tokenize(norm: String): List<String> = norm.split(' ').filter { it.isNotBlank() }
 
     private fun stripAccents(value: String): String =
-        Normalizer.normalize(value, Normalizer.Form.NFD).replace(combiningMarks, "")
+        Normalizer.normalize(value, Normalizer.Form.NFD).replace("n\u0303", "ñ").replace(combiningMarks, "")
 
     private fun isSubsequence(sub: List<String>, full: List<String>): Boolean {
         var i = 0

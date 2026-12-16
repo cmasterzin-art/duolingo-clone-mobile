@@ -17,6 +17,7 @@ import br.app.lingo.core.LingoBadge
 import br.app.lingo.core.LingoCard
 import br.app.lingo.core.LingoTone
 import br.app.lingo.domain.nutrition.*
+import java.math.BigDecimal
 import java.util.UUID
 
 private data class RecipeLine(
@@ -30,6 +31,9 @@ private data class RecipeLine(
 
 private data class EditRecipe(val recipe: CustomRecipe? = null, val template: Meal? = null)
 private fun rowKey() = UUID.randomUUID().toString().replace("-", "").take(12)
+
+internal fun CustomRecipe.automaticYield(): Double =
+    defaultMeal().ingredients.sumOf { BigDecimal.valueOf(it.grams) }.toDouble()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -211,12 +215,8 @@ private fun CustomRecipeEditor(
         }
     }
 
-    val draft = runCatching {
-        val measuredYield = validMass(yieldText) ?: error("Informe o rendimento final em gramas.")
-        val servings = if (servingsText.isBlank()) null else servingsText.toIntOrNull()
-            ?: error("Informe um número inteiro positivo de porções.")
-        require(servings == null || servings > 0) { "Informe um número inteiro positivo de porções." }
-        require(name.isNotBlank() && preparation.isNotBlank()) { "Informe nome e preparo." }
+    // Default ingredient selection is independent of the final measured yield.
+    val composition = runCatching {
         require(components.isNotEmpty()) { "Adicione os ingredientes." }
         val rows = components.map { line ->
             val mass = validMass(line.mass) ?: error("Confira a massa de ${line.food.name}.")
@@ -225,8 +225,17 @@ private fun CustomRecipeEditor(
         val groups = rows.filter { it.alternativeGroup.isNotBlank() }.groupBy { it.alternativeGroup.lowercase() }
         require(groups.values.all { it.size >= 2 }) { "Cada grupo precisa de duas ou mais alternativas." }
         require(rows.any { !it.optional }) { "Inclua um ingrediente fixo ou grupo de alternativas." }
-        CustomRecipe(id, name.trim(), category, preparation.trim(), measuredYield, servings, rows, note.trim(),
+        CustomRecipe(id, name.trim().ifBlank { "Receita" }, category, preparation.trim().ifBlank { "Preparo" },
+            1.0, null, rows, note.trim(),
             source?.drinkId ?: template?.drinkId)
+    }
+    val draft = runCatching {
+        val measuredYield = validMass(yieldText) ?: error("Informe o rendimento final em gramas.")
+        val servings = if (servingsText.isBlank()) null else servingsText.toIntOrNull()
+            ?: error("Informe um número inteiro positivo de porções.")
+        require(servings == null || servings > 0) { "Informe um número inteiro positivo de porções." }
+        require(name.isNotBlank() && preparation.isNotBlank()) { "Informe nome e preparo." }
+        composition.getOrThrow().copy(yieldGrams = measuredYield, servings = servings)
     }
     val previewRecipe = draft.getOrNull()
 
@@ -269,8 +278,8 @@ private fun CustomRecipeEditor(
         }
         item {
             OutlinedButton(onClick = { picker = "new" }) { Text("Adicionar alimento") }
-            val ingredientSum = components.sumOf { validMass(it.mass) ?: 0.0 }
-            if (ingredientSum > 0.0) {
+            val ingredientSum = composition.getOrNull()?.automaticYield()
+            if (ingredientSum != null && ingredientSum.isFinite() && ingredientSum > 0.0) {
                 TextButton(onClick = { yieldText = exactDecimal(ingredientSum) }) {
                     Text("Usar soma dos ingredientes (${grams(ingredientSum)} g) como rendimento")
                 }

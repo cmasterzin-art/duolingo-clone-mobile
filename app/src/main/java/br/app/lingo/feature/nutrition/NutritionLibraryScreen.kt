@@ -1,22 +1,51 @@
 package br.app.lingo.feature.nutrition
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import br.app.lingo.core.LingoBadge
 import br.app.lingo.core.LingoCard
+import br.app.lingo.core.LingoEmptyState
 import br.app.lingo.core.LingoSectionHeader
 import br.app.lingo.core.LingoTone
+import br.app.lingo.core.LingoTopBar
 import br.app.lingo.domain.nutrition.Meal
 import java.text.Normalizer
+
+@Composable
+internal fun NutritionSearchField(value: String, onChange: (String) -> Unit, label: String) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        trailingIcon = {
+            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) {
+                Icon(Icons.Default.Close, contentDescription = "Limpar busca")
+            }
+        }
+    )
+}
 
 private val searchMarks = Regex("\\p{M}+")
 private fun searchKey(value: String) = searchMarks.replace(Normalizer.normalize(value, Normalizer.Form.NFD), "").lowercase(pt)
@@ -37,13 +66,12 @@ internal fun NutritionLibraryScreen(
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var showTools by rememberSaveable { mutableStateOf(false) }
-    var chooseCategory by remember { mutableStateOf(false) }
     val matches = remember(catalog, category, favoritesOnly, query) {
         val match = searchKey(query.trim())
         catalog.meals.filter {
             (category == null || it.category == category) &&
                 (!favoritesOnly || catalog.favorites[it.id] == RecipePreference.FAVORITE) &&
-                (searchKey(it.name).contains(match) || it.ingredients.any { part -> searchKey(part.food.name).contains(match) })
+                (match.isEmpty() || searchKey(it.name).contains(match) || it.ingredients.any { part -> searchKey(part.food.name).contains(match) })
         }
     }
     LazyColumn(
@@ -79,37 +107,35 @@ internal fun NutritionLibraryScreen(
         }
         item(key = "search") {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                LingoSectionHeader(title = "Catálogo de refeições")
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(120) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Buscar refeição ou ingrediente") },
-                    singleLine = true
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box {
-                        OutlinedButton(onClick = { chooseCategory = true }) {
-                            Text(category?.let(::libraryCategoryLabel) ?: "Todas as categorias")
-                        }
-                        DropdownMenu(expanded = chooseCategory, onDismissRequest = { chooseCategory = false }) {
-                            DropdownMenuItem(text = { Text("Todas as categorias") }, onClick = {
-                                category = null
-                                chooseCategory = false
-                            })
-                            categoryNames.keys.forEach { id ->
-                                DropdownMenuItem(text = { Text(libraryCategoryLabel(id)) }, onClick = {
-                                    category = id
-                                    chooseCategory = false
-                                })
-                            }
-                        }
-                    }
+                NutritionSearchField(query, { query = it.take(120) }, "Buscar refeição ou ingrediente")
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(selected = category == null, onClick = { category = null }, label = { Text("Todas") })
                     FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("Favoritos") })
+                    categoryNames.keys.forEach { id ->
+                        FilterChip(
+                            selected = category == id,
+                            onClick = { category = id.takeUnless { category == id } },
+                            label = { Text(libraryCategoryLabel(id)) }
+                        )
+                    }
                 }
             }
         }
-        if (matches.isEmpty()) item(key = "empty") { Text("Nenhuma refeição encontrada.") }
+        if (matches.isEmpty()) item(key = "empty") {
+            LingoEmptyState(
+                title = "Nenhuma refeição encontrada.",
+                message = "Experimente outra categoria ou termo de busca.",
+                actionLabel = "Limpar filtros",
+                onAction = {
+                    query = ""
+                    category = null
+                    favoritesOnly = false
+                }
+            )
+        }
         items(matches, key = { it.id }) { meal ->
             MealChoiceCard(meal, catalog.favorites[meal.id] == RecipePreference.FAVORITE) { onDetails(meal) }
         }
@@ -149,19 +175,21 @@ internal fun MealChoices(
     val candidates = remember(options, favorites, favoritesOnly) {
         options.filter { !favoritesOnly || favorites[it.id] == RecipePreference.FAVORITE }
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "title") {
-            PageHeader(title, onBack)
-            Text(categoryNames.getValue(category), style = MaterialTheme.typography.titleMedium)
-            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("Favoritos") })
-        }
-        if (candidates.isEmpty()) item(key = "empty") { Text("Nenhuma opção nesta lista.") }
-        items(candidates, key = { it.id }) { meal ->
-            MealChoiceCard(meal, favorites[meal.id] == RecipePreference.FAVORITE) { onSelect(meal) }
+    Column(Modifier.fillMaxSize()) {
+        LingoTopBar(title, onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "title") {
+                Text(categoryNames.getValue(category), style = MaterialTheme.typography.titleMedium)
+                FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text("Favoritos") })
+            }
+            if (candidates.isEmpty()) item(key = "empty") { LingoEmptyState("Nenhuma opção nesta lista.", "Confira os filtros e as receitas disponíveis.") }
+            items(candidates, key = { it.id }) { meal ->
+                MealChoiceCard(meal, favorites[meal.id] == RecipePreference.FAVORITE) { onSelect(meal) }
+            }
         }
     }
 }

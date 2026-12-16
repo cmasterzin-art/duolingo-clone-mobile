@@ -11,14 +11,14 @@ Estoy buscando un taller mecánico abierto.|Estou procurando uma oficina mecâni
 Me da vergüenza hablar delante de tanta gente.|Tenho vergonha de falar diante de tanta gente.|vergüenza
 ¿Dónde puedo comprar una taza de porcelana?|Onde posso comprar uma xícara de porcelana?|taza
 El florero de vidrio está sobre la cómoda.|O vaso de flores de vidro está sobre a cômoda.|florero
-El jefe llegó temprano a la reunión.|O chefe chegou cedo à reunião.|llegó
+El jefe llegó temprano a la reunión.|O chefe chegou cedo à reunião.|jefe
 Necesito un plato hondo para el caldo.|Preciso de um prato fundo para o caldo.|caldo
 La comida casera de este lugar es sabrosa.|A comida caseira deste lugar é saborosa.|sabrosa
 es-27|A1+ · Armadilhas e precisão|Falsos cognatos II|Diferencie apellido, largo, rato, rojo, polvo e cena do português.|Apellido é sobrenome, largo é comprido, rato é momento, rojo é vermelho, polvo é poeira e cena é jantar.
 Mi apellido se escribe con doble ele.|Meu sobrenome se escreve com dois eles.|apellido
 El pasillo de este edificio es muy largo.|O corredor deste prédio é muito comprido.|largo
 Espérame un rato junto a la entrada.|Me espere um pouco perto da entrada.|rato
-Lleva un suéter rojo para la caminata.|Leve um suéter vermelho para a caminhada.|suéter
+Lleva un suéter rojo para la caminata.|Leve um suéter vermelho para a caminhada.|rojo
 Hay mucho polvo encima de los libros.|Há muita poeira em cima dos livros.|polvo
 Preparamos una cena ligera para las nueve.|Preparamos um jantar leve para as nove.|cena
 ¿Cuál es el apodo de tu hermano menor?|Qual é o apelido do seu irmão mais novo?|apodo

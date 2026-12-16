@@ -21,6 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,7 +54,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import br.app.lingo.core.dbQuery
 import br.app.lingo.core.LingoAction
 import br.app.lingo.core.LingoBadge
 import br.app.lingo.core.LingoCard
@@ -62,7 +71,9 @@ import br.app.lingo.domain.learning.speakingActivities
 import br.app.lingo.feature.languages.LearningIntro
 import br.app.lingo.feature.languages.LearningStore
 import br.app.lingo.feature.languages.rememberAudioPlayerController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -77,11 +88,11 @@ fun SpeakingLabScreen(
 ) {
     val context = LocalContext.current.applicationContext
     val store = remember(db) { LearningStore(db) }
-    val resolvedCourse = remember(initialActivityId, courseId) {
+    val resolvedCourse = dbQuery(store, initialActivityId, courseId) {
         speakingActivities.firstOrNull { it.id == initialActivityId }?.courseId
             ?: courseId
             ?: store.selectedCourse()
-    }
+    } ?: return
     val activities = remember(resolvedCourse) {
         speakingActivities.filter { it.courseId == resolvedCourse }
     }
@@ -95,12 +106,16 @@ fun SpeakingLabScreen(
     }
     val activity: SpeakingActivity? = activities.getOrNull(currentIndex)
 
-    var keepRecordings by remember { mutableStateOf(SpeakingPreferences.keepRecordings(db)) }
+    val initialRetention = dbQuery(db) { SpeakingPreferences.keepRecordings(db) } ?: return
+    var keepRecordings by remember(db) { mutableStateOf(initialRetention) }
     val recorder = remember(context) { VoiceRecorder(context) }
     val engine = remember(context, asrEngine) { asrEngine ?: LocalSafOfflineAsrEngine(context) }
     val scope = rememberCoroutineScope()
 
-    val isRecording by recorder.isRecording.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val recordingState by recorder.state.collectAsState()
+    val isRecording = recordingState == VoiceRecorder.State.Recording
+    val idle = recordingState == VoiceRecorder.State.Idle
     val isPlayingOwn by recorder.isPlaying.collectAsState()
     val amplitude by recorder.amplitude.collectAsState()
     val durationMs by recorder.durationMs.collectAsState()
@@ -114,26 +129,43 @@ fun SpeakingLabScreen(
     var asrBusy by remember { mutableStateOf(false) }
     var asrRevision by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(context, db) {
-        SpeakingRecordingStorage.cleanupTempRecordings(context, db)
-    }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    var advancing by remember { mutableStateOf(false) }
+    var shadowingMode by rememberSaveable { mutableStateOf(false) }
+    var activeShadowChunk by rememberSaveable(activity?.id) { mutableIntStateOf(0) }
+    val path = recordedFilePath
+    val recordedFile = if (idle && path != null) remember(path) {
+        File(path).takeIf { it.isFile && it.length() > WavAudioFormat.HEADER_SIZE_BYTES }
+    } else null
 
-    DisposableEffect(recorder, context, db) {
-        onDispose {
-            recorder.release()
+    LaunchedEffect(context, db, keepRecordings) {
+        if (!keepRecordings) withContext(Dispatchers.IO) {
             SpeakingRecordingStorage.cleanupTempRecordings(context, db)
         }
     }
 
-    fun startVoiceCapture(target: SpeakingActivity) {
-        val prevPath = recordedFilePath
-        if (!keepRecordings && prevPath != null) {
-            SpeakingRecordingStorage.deleteFileQuietly(File(prevPath))
+    DisposableEffect(recorder, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                recorder.stopRecording()
+                recorder.stopPlayback()
+            }
         }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            recorder.finishAttempt(keepRecordings)
+        }
+    }
+
+    fun startVoiceCapture(target: SpeakingActivity) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+            recorder.state.value != VoiceRecorder.State.Idle || asrBusy || advancing
+        ) return
+        recorder.finishAttempt(keepRecordings)
         asrTranscript = null
         asrStatusNote = null
-        val file = recorder.startRecording(target.id)
-        recordedFilePath = file?.absolutePath
+        recordedFilePath = recorder.startRecording(target.id)?.absolutePath
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -149,27 +181,36 @@ fun SpeakingLabScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null && activity != null) {
-            val result = engine.importModelZip(activity.courseId, uri)
-            asrStatusNote = result.fold(
-                onSuccess = { "Modelo local '${it.modelName}' importado com sucesso." },
-                onFailure = { it.message ?: "Falha ao importar o modelo local." }
-            )
-            asrRevision++
+            asrBusy = true
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) { engine.importModelZip(activity.courseId, uri) }
+                    asrStatusNote = result.fold(
+                        onSuccess = { "Modelo local '${it.modelName}' importado com sucesso." },
+                        onFailure = { it.message ?: "Falha ao importar o modelo local." }
+                    )
+                    asrRevision++
+                } finally {
+                    asrBusy = false
+                }
+            }
         }
     }
 
-    fun advanceToNext(markCompleted: Boolean) {
-        recorder.stopRecording()
-        recorder.stopPlayback()
-        if (!keepRecordings) {
-            SpeakingRecordingStorage.deleteFileQuietly(recordedFilePath?.let(::File))
-            recordedFilePath = null
-        }
-        if (markCompleted && activity != null) {
-            store.recordImmersion(activity.id, activity.courseId, "speaking", 1)
-        }
-        if (activities.isNotEmpty()) {
-            currentIndex = (currentIndex + 1) % activities.size
+    fun changeActivity(nextIndex: Int, markCompleted: Boolean) {
+        if (advancing || asrBusy || activity == null) return
+        advancing = true
+        recorder.finishAttempt(keepRecordings)
+        recordedFilePath = null
+        scope.launch {
+            try {
+                if (markCompleted) withContext(Dispatchers.IO) {
+                    store.recordImmersion(activity.id, activity.courseId, "speaking", 1)
+                }
+                currentIndex = nextIndex
+            } finally {
+                advancing = false
+            }
         }
     }
 
@@ -182,7 +223,7 @@ fun SpeakingLabScreen(
             TextButton(
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 onClick = {
-                    recorder.release()
+                    recorder.finishAttempt(keepRecordings)
                     onBack()
                 }
             ) {
@@ -190,10 +231,26 @@ fun SpeakingLabScreen(
                 Text("Voltar", modifier = Modifier.padding(start = 6.dp))
             }
             LearningIntro(
-                title = "Laboratório de Fala",
-                subtitle = "Ouça a referência e compare com a sua voz.",
+                title = if (shadowingMode) "Shadowing Studio" else "Laboratório de Fala",
+                subtitle = if (shadowingMode)
+                    "Ouça o trecho em ritmo confortável, repita em voz alta e compare sua gravação sem notas artificiais."
+                else
+                    "Ouça a referência e compare com a sua voz.",
                 pose = PuppyPose.ENCOURAGE
             )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !shadowingMode,
+                    onClick = { shadowingMode = false },
+                    label = { Text("Fala livre") }
+                )
+                FilterChip(
+                    selected = shadowingMode,
+                    onClick = { shadowingMode = true },
+                    label = { Text("Shadowing Studio") }
+                )
+            }
         }
 
         if (activity == null) {
@@ -216,16 +273,36 @@ fun SpeakingLabScreen(
         }
 
         item(key = "reference-${activity.id}") {
-            val referenceController = rememberAudioPlayerController(activity.courseId, activity.target)
+            val chunks = remember(activity.id) {
+                activity.target.split(Regex("(?<=[,.!?])\\s+")).filter { it.isNotBlank() }.ifEmpty { listOf(activity.target) }
+            }
+            val safeChunkIdx = activeShadowChunk.coerceIn(0, chunks.lastIndex)
+            val playbackTarget = if (shadowingMode) chunks[safeChunkIdx] else activity.target
+            val referenceController = rememberAudioPlayerController(activity.courseId, playbackTarget)
             val scheme = MaterialTheme.colorScheme
             LingoCard(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Frase de referência", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        if (shadowingMode) "Fluxo Shadowing: 1. Ouça · 2. Acompanhe · 3. Repita · 4. Compare"
+                        else "Frase de referência",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                     Text(activity.target, style = MaterialTheme.typography.titleLarge)
                     Text(activity.portuguese, style = MaterialTheme.typography.bodyMedium)
+                    if (shadowingMode && chunks.size > 1) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            chunks.forEachIndexed { idx, chunk ->
+                                FilterChip(
+                                    selected = idx == safeChunkIdx,
+                                    onClick = { activeShadowChunk = idx },
+                                    label = { Text("Trecho ${idx + 1}: $chunk") }
+                                )
+                            }
+                        }
+                    }
                     HorizontalDivider()
                     Text("Dica de pronúncia: ${activity.tip}", style = MaterialTheme.typography.bodyMedium)
                     if (activity.contrastHint.isNotBlank()) {
@@ -238,10 +315,13 @@ fun SpeakingLabScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { referenceController.play(1f) }) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text("Ouvir referência (1.0x)", modifier = Modifier.padding(start = 4.dp))
+                                Text(
+                                    if (shadowingMode) "Repetir trecho (1.0x)" else "Ouvir referência (1.0x)",
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
                             }
                             OutlinedButton(onClick = { referenceController.play(0.75f) }) {
-                                Text("Ouvir devagar (0.75x)")
+                                Text(if (shadowingMode) "Trecho lento (0.75x)" else "Ouvir devagar (0.75x)")
                             }
                         }
                     } else {
@@ -255,9 +335,6 @@ fun SpeakingLabScreen(
         }
 
         item(key = "recorder-${activity.id}") {
-            val recordedFile = recordedFilePath?.let(::File)?.takeIf {
-                it.exists() && it.length() > WavAudioFormat.HEADER_SIZE_BYTES
-            }
             LingoCard {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -312,8 +389,9 @@ fun SpeakingLabScreen(
                         )
                     }
 
-                    if (!isRecording) {
+                    if (idle) {
                         LingoAction(
+                            enabled = !asrBusy && !advancing,
                             text = if (recordedFile == null) "Gravar voz" else "Gravar novamente",
                             onClick = {
                                 if (recorder.hasRecordPermission()) {
@@ -324,17 +402,13 @@ fun SpeakingLabScreen(
                                 }
                             }
                         )
+                    } else if (isRecording) {
+                        LingoAction(text = "Parar gravação", onClick = { recorder.stopRecording() })
                     } else {
-                        LingoAction(
-                            text = "Parar gravação",
-                            onClick = {
-                                val finished = recorder.stopRecording()
-                                recordedFilePath = finished?.absolutePath
-                            }
-                        )
+                        Text("Finalizando gravação…")
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (recordedFile != null && !isRecording) {
+                        if (recordedFile != null) {
                             OutlinedButton(onClick = { recorder.playRecording(recordedFile, 1f) }) {
                                 Text(if (isPlayingOwn) "Reproduzindo..." else "Ouvir minha voz")
                             }
@@ -365,9 +439,6 @@ fun SpeakingLabScreen(
                             onCheckedChange = { enabled ->
                                 keepRecordings = enabled
                                 SpeakingPreferences.setKeepRecordings(db, enabled)
-                                if (!enabled) {
-                                    SpeakingRecordingStorage.cleanupTempRecordings(context, keepRecordings = false)
-                                }
                             }
                         )
                     }
@@ -376,12 +447,6 @@ fun SpeakingLabScreen(
         }
 
         item(key = "compare-${activity.id}") {
-            val asrState = remember(activity.courseId, asrRevision) {
-                engine.stateFor(activity.courseId)
-            }
-            val recordedFile = recordedFilePath?.let(::File)?.takeIf {
-                it.exists() && it.length() > WavAudioFormat.HEADER_SIZE_BYTES
-            }
             val activeTranscript = manualDraft.ifBlank { asrTranscript.orEmpty() }
             val comparison = remember(activity.target, activeTranscript) {
                 if (activeTranscript.isBlank()) null
@@ -430,6 +495,7 @@ fun SpeakingLabScreen(
 
                     OutlinedTextField(
                         value = manualDraft,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         onValueChange = { manualDraft = it },
                         label = { Text("Texto para conferir palavras (opcional)") },
                         modifier = Modifier.fillMaxWidth()
@@ -467,90 +533,150 @@ fun SpeakingLabScreen(
                     }
 
                     HorizontalDivider()
-                    Text(engine.label, style = MaterialTheme.typography.labelLarge)
-                    when (asrState) {
-                        is AsrState.Unavailable -> {
-                            Text(
-                                "Motor de reconhecimento offline não incluído neste APK para manter o app leve e 100% offline. O Laboratório de Fala continua completo com gravação, reprodução e comparação.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                    TextButton(onClick = { advanced = !advanced }) {
+                        Text("Central de modelos offline (EN / ES)")
+                        Icon(
+                            if (advanced) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (advanced) "Recolher" else "Expandir"
+                        )
+                    }
+                    if (advanced) {
+                        val asrState = dbQuery(engine, activity.courseId, asrRevision) {
+                            engine.stateFor(activity.courseId)
                         }
-                        is AsrState.NoModel -> {
-                            Text(
-                                "Nenhum modelo local importado para '${activity.courseId}'. Você pode importar um arquivo ZIP de modelo offline do dispositivo.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            OutlinedButton(onClick = { asrZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }) {
-                                Text("Importar modelo local (ZIP)")
+                        val enInstalled = dbQuery(engine, "en", asrRevision) { engine.installedModel("en") }
+                        val esInstalled = dbQuery(engine, "es", asrRevision) { engine.installedModel("es") }
+                        val freeMb = remember(asrRevision) { engine.availableSpaceBytes() / (1024L * 1024L) }
+
+                        Text(engine.label, style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Status local: Inglês (${if (enInstalled != null) "${enInstalled.sizeBytes / (1024 * 1024)} MB" else "não instalado"}) · " +
+                                "Espanhol (${if (esInstalled != null) "${esInstalled.sizeBytes / (1024 * 1024)} MB" else "não instalado"}) · " +
+                                "Espaço livre: ${freeMb} MB (necessário ~70 MB/idioma).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "Modelos oficiais compatíveis (Apache-2.0, alphacephei.com/vosk/models): " +
+                                "vosk-model-small-en-us-0.15.zip (EN) e vosk-model-small-es-0.42.zip (ES). " +
+                                "A importação valida a estrutura antes de substituir qualquer modelo existente.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (asrBusy) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        when (asrState) {
+                            null -> Text("Verificando modelo…")
+                            is AsrState.Unavailable -> {
+                                Text(
+                                    "Motor de reconhecimento offline indisponível neste dispositivo. O Laboratório de Fala continua completo com gravação, reprodução e comparação textual.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
-                        }
-                        is AsrState.Ready -> {
-                            Text(
-                                "Modelo local ativo: ${asrState.model.modelName}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    enabled = recordedFile != null && !asrBusy && !isRecording,
-                                    onClick = {
-                                        val file = recordedFile ?: return@OutlinedButton
-                                        asrBusy = true
-                                        scope.launch {
-                                            val result = engine.transcribeWav(activity.courseId, file)
-                                            asrBusy = false
-                                            result.onSuccess {
-                                                asrTranscript = it.transcript
-                                                asrStatusNote = "Transcrição local concluída em ${it.latencyMs} ms."
-                                            }.onFailure {
-                                                asrStatusNote = it.message ?: "Falha na transcrição local."
+                            is AsrState.NoModel -> {
+                                Text(
+                                    "Nenhum modelo local importado para '${activity.courseId.uppercase()}'. Importe o arquivo ZIP oficial via seletor de arquivos (SAF) para ativar transcrição 100% offline.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                OutlinedButton(enabled = !asrBusy, onClick = { asrZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) {
+                                    Text("Importar modelo ${activity.courseId.uppercase()} (SAF)")
+                                }
+                            }
+                            is AsrState.Ready -> {
+                                Text(
+                                    "Modelo ativo (${activity.courseId.uppercase()}): ${asrState.model.modelName} (${asrState.model.sizeBytes / (1024 * 1024)} MB)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        enabled = recordedFile != null && !asrBusy && !advancing,
+                                        onClick = {
+                                            val file = recordedFile ?: return@OutlinedButton
+                                            asrBusy = true
+                                            scope.launch {
+                                                val result = engine.transcribeWav(activity.courseId, file)
+                                                asrBusy = false
+                                                result.onSuccess {
+                                                    asrTranscript = it.transcript
+                                                    if (it.transcript.isNotBlank() && manualDraft.isBlank()) {
+                                                        manualDraft = it.transcript
+                                                    }
+                                                    val warn = it.lowConfidenceWarning?.let { w -> " $w" }.orEmpty()
+                                                    asrStatusNote = "Transcrição offline (${it.latencyMs} ms · ${it.confidence.labelPt}).$warn"
+                                                }.onFailure {
+                                                    asrStatusNote = it.message ?: "Falha na transcrição local."
+                                                }
                                             }
                                         }
+                                    ) {
+                                        Text(if (asrBusy) "Transcrevendo..." else "Testar reconhecimento")
                                     }
-                                ) {
-                                    Text(if (asrBusy) "Transcrevendo..." else "Verificar com modelo local")
-                                }
-                                TextButton(onClick = {
-                                    engine.removeModel(activity.courseId)
-                                    asrStatusNote = "Modelo local removido."
-                                    asrRevision++
-                                }) {
-                                    Text("Remover modelo")
+                                    OutlinedButton(enabled = !asrBusy, onClick = { asrZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) {
+                                        Text("Substituir modelo")
+                                    }
+                                    TextButton(enabled = !asrBusy, onClick = {
+                                        asrBusy = true
+                                        scope.launch {
+                                            try {
+                                                withContext(Dispatchers.IO) { engine.removeModel(activity.courseId) }
+                                                asrStatusNote = "Modelo local removido com segurança."
+                                                asrRevision++
+                                            } finally {
+                                                asrBusy = false
+                                            }
+                                        }
+                                    }) {
+                                        Text("Remover modelo")
+                                    }
                                 }
                             }
+                            is AsrState.Failed -> {
+                                Text(asrState.reason, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
-                        is AsrState.Failed -> {
-                            Text(asrState.reason, style = MaterialTheme.typography.bodySmall)
+                        asrStatusNote?.let { note ->
+                            Text(note, style = MaterialTheme.typography.bodySmall)
                         }
-                    }
-                    asrStatusNote?.let { note ->
-                        Text(note, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
 
         item(key = "nav-${activity.id}") {
+            val hasPracticeEvidence = recordedFile != null || manualDraft.isNotBlank() || !asrTranscript.isNullOrBlank()
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
-                    enabled = currentIndex > 0,
-                    onClick = {
-                        recorder.stopRecording()
-                        recorder.stopPlayback()
-                        if (!keepRecordings) {
-                            SpeakingRecordingStorage.deleteFileQuietly(recordedFilePath?.let(::File))
-                            recordedFilePath = null
-                        }
-                        currentIndex--
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Anterior")
+                    OutlinedButton(
+                        enabled = currentIndex > 0 && !advancing && !asrBusy,
+                        onClick = { changeActivity(currentIndex - 1, markCompleted = false) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Anterior")
+                    }
+                    OutlinedButton(
+                        enabled = !advancing && !asrBusy,
+                        onClick = { changeActivity((currentIndex + 1) % activities.size, markCompleted = false) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Pular")
+                    }
                 }
                 LingoAction(
-                    text = if (currentIndex + 1 < activities.size) "Concluir e avançar" else "Concluir e reiniciar",
-                    onClick = { advanceToNext(markCompleted = true) }
+                    text = if (hasPracticeEvidence) {
+                        if (currentIndex + 1 < activities.size) "Concluir e avançar" else "Concluir e reiniciar"
+                    } else {
+                        "Grave ou compare para concluir"
+                    },
+                    enabled = hasPracticeEvidence && !advancing && !asrBusy,
+                    onClick = { changeActivity((currentIndex + 1) % activities.size, markCompleted = true) }
                 )
             }
         }

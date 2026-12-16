@@ -37,7 +37,7 @@ class Migration11Test {
 
         LingoDb(context, name).use { helper ->
             val database = helper.writableDatabase
-            assertEquals(3, database.version)
+            assertEquals(7, database.version)
             assertTrue(checkNoForeignKeyProblems(database))
             val learning = LearningStore(database)
             assertEquals("es", learning.selectedCourse())
@@ -73,7 +73,7 @@ class Migration11Test {
 
         LingoDb(context, name).use { helper ->
             val reopened = helper.writableDatabase
-            assertEquals(3, reopened.version)
+            assertEquals(7, reopened.version)
             assertEquals(1, LearningStore(reopened).session("en")?.position)
             assertEquals("light", reopened.readString("SELECT value FROM app_preference WHERE name = 'theme'"))
             assertEquals(LegacyV1Fixture.consumed, consumptionJson(reopened))
@@ -85,9 +85,9 @@ class Migration11Test {
     fun installedPackageKeepsOriginalIdAndDisablesAutomaticCloudBackupAndInternet() {
         val installed = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
         assertEquals("br.app.lingo.mobile", installed.packageName)
-        assertEquals("1.3.1", installed.versionName)
+        assertEquals("1.5.3", installed.versionName)
         @Suppress("DEPRECATION")
-        assertTrue(installed.versionCode > 4)
+        assertTrue(installed.versionCode == 12)
         assertEquals(26, context.applicationInfo.minSdkVersion)
         assertFalse("android.permission.INTERNET" in installed.requestedPermissions.orEmpty())
         assertEquals(0, context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
@@ -137,11 +137,11 @@ internal object LegacyV1Fixture {
     const val foodId = "label-f02724b4-38dd-4fce-bc85-8ca4118a9f05"
 
     val label = """
-        {"id":"$foodId","name":"Rótulo sintético","category":"Personalizado","preparation":"Preparado","source":"Rótulo de teste","code":"QA-198","version":"1","url":"","referenceGrams":100.0,"values":["124","?","32","0","0"],"note":"Fonte local","carbMethod":"total","synonyms":["Exemplo"]}
+        {"id":"$foodId","name":"RÃ³tulo sintÃ©tico","category":"Personalizado","preparation":"Preparado","source":"RÃ³tulo de teste","code":"QA-198","version":"1","url":"","referenceGrams":100.0,"values":["124","?","32","0","0"],"note":"Fonte local","carbMethod":"total","synonyms":["Exemplo"]}
     """.trimIndent()
 
     val consumed = """
-        {"schema":1,"id":"CF01-SU01","name":"Café personalizado v1","category":"breakfast","preparation":"Preparado","yieldGrams":40.0,"note":"Snapshot congelado","drinkId":"SU01","ingredients":[{"food":$label,"grams":40.0,"totals":${amounts(49.6, 12.8)}}],"totals":${amounts(49.6, 12.8)}}
+        {"schema":1,"id":"CF01-SU01","name":"CafÃ© personalizado v1","category":"breakfast","preparation":"Preparado","yieldGrams":40.0,"note":"Snapshot congelado","drinkId":"SU01","ingredients":[{"food":$label,"grams":40.0,"totals":${amounts(49.6, 12.8)}}],"totals":${amounts(49.6, 12.8)}}
     """.trimIndent()
 
     private fun amounts(energy: Double, carbs: Double): String = listOf(energy, null, carbs, 0.0, 0.0)
@@ -150,7 +150,7 @@ internal object LegacyV1Fixture {
         }
 
     private val planned = """
-        {"schema":1,"id":"CF01-SU01","name":"Café personalizado v1","category":"breakfast","preparation":"Preparado","yieldGrams":90.0,"note":"Porção do plano","drinkId":"SU01","ingredients":[{"food":$label,"grams":90.0,"totals":${amounts(111.6, 28.8)}}],"totals":${amounts(111.6, 28.8)}}
+        {"schema":1,"id":"CF01-SU01","name":"CafÃ© personalizado v1","category":"breakfast","preparation":"Preparado","yieldGrams":90.0,"note":"PorÃ§Ã£o do plano","drinkId":"SU01","ingredients":[{"food":$label,"grams":90.0,"totals":${amounts(111.6, 28.8)}}],"totals":${amounts(111.6, 28.8)}}
     """.trimIndent()
 
     private val schema = listOf(

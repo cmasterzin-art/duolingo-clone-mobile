@@ -8,8 +8,16 @@ import br.app.lingo.core.LocalBackup
 import br.app.lingo.core.createLingoSchemaV1
 import br.app.lingo.core.createLingoSchemaV2
 import br.app.lingo.domain.learning.ErrorCategory
+import br.app.lingo.domain.learning.stories
 import br.app.lingo.domain.nutrition.Catalog
+import br.app.lingo.domain.radio.RadioCatalog
+import br.app.lingo.domain.writing.WritingCatalog
+import br.app.lingo.domain.writing.WritingModality
+import br.app.lingo.feature.languages.ImmersionDataStore
 import br.app.lingo.feature.languages.LearningStore
+import br.app.lingo.feature.languages.RadioProgress
+import br.app.lingo.feature.languages.ReaderProgress
+import br.app.lingo.feature.languages.WritingDraft
 import br.app.lingo.feature.nutrition.MealDiary
 import br.app.lingo.feature.nutrition.PersonalMeasureStore
 import br.app.lingo.feature.nutrition.QuickPortionStore
@@ -31,6 +39,75 @@ class Backup12Test {
 
     @After
     fun cleanUp() = files.close()
+
+    @Test
+    fun schema7RoundTripsImmersionAndRejectsInvalidRowsBeforeRestore() {
+        val episode = RadioCatalog.episodes.first()
+        val activity = WritingCatalog.byCourse("es").first()
+        val story = stories.first()
+        val radio = RadioProgress(episode.id, episode.courseId, 1, favorite = true, lastPlayedMs = 123)
+        val draft = WritingDraft(activity.id, activity.courseId, WritingModality.REWRITE, "¡Hola!\nSoy Ana.", 2, true, 456)
+        val reader = ReaderProgress(story.id, story.courseId, 3, completed = true, updatedMs = 789)
+        val output = ByteArrayOutputStream()
+        LingoDb(files.context, files.name()).use { helper ->
+            val db = helper.writableDatabase
+            val store = ImmersionDataStore(db)
+            store.saveRadioProgress(radio)
+            store.saveWritingDraft(draft.copy(draftText = "", revisionCount = 0, completed = false))
+            store.saveWritingDraft(draft)
+            store.saveReaderProgress(reader)
+            LocalBackup.export(db, output)
+        }
+        val envelope = JSONObject(output.toString("UTF-8"))
+        assertEquals(6, envelope.getInt("version"))
+        assertEquals(7, envelope.getInt("schema"))
+
+        fun edited(version: Int, edit: (JSONObject) -> Unit): LocalBackup.Document {
+            val copy = JSONObject(envelope.toString())
+            val data = JSONObject(copy.getString("payload"))
+            edit(data.getJSONObject("tables"))
+            val payload = data.toString()
+            val checksum = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 255) }
+            copy.put("version", version).put("schema", version + 1).put("payload", payload).put("sha256", checksum)
+            return LocalBackup.read(copy.toString().byteInputStream())
+        }
+
+        LingoDb(files.context, files.name()).use { helper ->
+            val db = helper.writableDatabase
+            val store = ImmersionDataStore(db)
+            val original = LocalBackup.read(output.toByteArray().inputStream())
+            LocalBackup.restore(db, original)
+            assertEquals(radio, store.radioProgress(episode.id))
+            assertEquals(draft, store.writingDraft(activity.id))
+            assertEquals(reader, store.readerProgress(story.id))
+            for ((table, field, invalid) in listOf(
+                Triple("radio_progress", "position_segment", -1),
+                Triple("radio_progress", "favorite", 2),
+                Triple("writing_draft", "modality", "OTHER"),
+                Triple("writing_draft", "course_id", "en"),
+                Triple("writing_draft", "revision_count", Long.MAX_VALUE),
+                Triple("reader_progress", "updated_ms", -1),
+                Triple("reader_progress", "story_id", "unknown")
+            )) {
+                val broken = edited(6) { it.getJSONArray(table).getJSONObject(0).put(field, invalid) }
+                assertTrue("$table.$field", runCatching { LocalBackup.restore(db, broken) }.isFailure)
+                assertEquals(draft, store.writingDraft(activity.id))
+            }
+            for (version in listOf(4, 3)) {
+                val legacy = edited(version) { tables ->
+                    tables.remove("radio_timeline")
+                    tables.remove("writing_revision")
+                    listOf("radio_progress", "writing_draft", "reader_progress").forEach { tables.remove(it) }
+                    if (version == 3) listOf("adventure_progress", "adventure_session").forEach { tables.remove(it) }
+                }
+                LocalBackup.restore(db, legacy)
+                assertTrue(store.radioProgressByCourse(episode.courseId).isEmpty())
+                assertTrue(store.writingDraftsByCourse(activity.courseId).isEmpty())
+                assertTrue(store.readerProgressByCourse(story.courseId).isEmpty())
+            }
+        }
+    }
 
     @Test
     fun legacySchema2BackupFromVersion11RestoresCleanlyIntoSchema3Database() {
@@ -105,7 +182,7 @@ class Backup12Test {
 
         LingoDb(files.context, v3TargetName).use { target ->
             val db = target.writableDatabase
-            assertEquals(3, db.version)
+            assertEquals(7, db.version)
             assertEquals("es", LearningStore(db).selectedCourse())
             assertEquals(1, LearningStore(db).completionCount("en-01"))
             assertEquals("dark", db.readString("SELECT value FROM app_preference WHERE name='theme'"))
@@ -125,7 +202,7 @@ class Backup12Test {
             val learning = LearningStore(db)
             learning.selectCourse("es")
             learning.finishLesson("es-30")
-            learning.saveDiagnostic("es", "A1 · Vida cotidiana", 9, 12)
+            learning.saveDiagnostic("es", "A1 Â· Vida cotidiana", 9, 12)
             learning.recordErrorLog("es", "es-30-ex-1", ErrorCategory.ACCENTUATION, "grammar-es-preguntas")
             learning.recordImmersion("dialogue-es-hotel", "es", "dialogue", 3)
 
@@ -134,7 +211,7 @@ class Backup12Test {
             QuickPortionStore(db).recordUse(rice, 144.0, "3 colheres", favorite = true)
             val diary = MealDiary(db)
             diary.day(LegacyV1Fixture.date)
-            diary.saveWeekAsTemplate(LegacyV1Fixture.date, "Semana padrão 1.2")
+            diary.saveWeekAsTemplate(LegacyV1Fixture.date, "Semana padrÃ£o 1.2")
             SpeakingPreferences.setKeepRecordings(db, true)
 
             assertEquals("Minha colher de arroz", PersonalMeasureStore(db).forFood("T3").single().label)
@@ -159,12 +236,12 @@ class Backup12Test {
             val learning = LearningStore(db)
             assertEquals("es", learning.selectedCourse())
             assertEquals(1, learning.completionCount("es-30"))
-            assertEquals("A1 · Vida cotidiana", learning.getDiagnostic("es")?.suggestedUnit)
+            assertEquals("A1 Â· Vida cotidiana", learning.getDiagnostic("es")?.suggestedUnit)
             assertEquals(1, learning.errorSummary("es")[ErrorCategory.ACCENTUATION])
             assertEquals(3, learning.immersionProgress("es")["dialogue-es-hotel"]?.bestScore)
             assertEquals(48.0, PersonalMeasureStore(db).forFood("T3").single().gramsPerUnit, 0.0)
             assertTrue(QuickPortionStore(db).favorites().any { it.foodId == "T3" && it.grams == 144.0 })
-            assertEquals("Semana padrão 1.2", MealDiary(db).weekTemplates().single().name)
+            assertEquals("Semana padrÃ£o 1.2", MealDiary(db).weekTemplates().single().name)
             assertTrue(SpeakingPreferences.keepRecordings(db))
             assertTrue(checkNoForeignKeyProblems(db))
         }

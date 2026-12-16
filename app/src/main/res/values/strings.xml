@@ -1,1 +1,11 @@
-<resources><string name="app_name">Lingo Mobile</string></resources>
+<resources>
+    <string name="app_name">Lingo Mobile</string>
+    <string name="widget_puppy">Cachorrinho</string>
+    <string name="widget_languages">Idiomas</string>
+    <string name="widget_meals">Alimentação</string>
+    <string name="widget_description">Cachorrinho, sequência e meta de XP. Toque para continuar os estudos.</string>
+    <string name="widget_languages_description">Próxima atividade, revisões e palavras novas de hoje.</string>
+    <string name="widget_meals_description">Cardápio e refeições registradas. Detalhes opcionais no Perfil.</string>
+    <string name="preview_streak">7</string>
+    <string name="preview_goal">Meta de 20/20 XP</string>
+</resources>

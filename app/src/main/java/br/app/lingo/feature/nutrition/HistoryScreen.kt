@@ -1,6 +1,5 @@
 package br.app.lingo.feature.nutrition
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -17,14 +16,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import br.app.lingo.core.LingoBadge
 import br.app.lingo.core.LingoCard
-import br.app.lingo.core.LingoFeedbackBanner
-import br.app.lingo.core.LingoPuppy
+import br.app.lingo.core.LingoEmptyState
 import br.app.lingo.core.LingoSectionHeader
 import br.app.lingo.core.LingoTokens
 import br.app.lingo.core.LingoTone
-import br.app.lingo.core.PuppyPose
 import br.app.lingo.domain.nutrition.ExtendedNutrient
 import br.app.lingo.domain.nutrition.Nutrition
+import br.app.lingo.feature.engagement.WeeklyEnergyCard
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.BufferedWriter
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -34,7 +37,8 @@ internal fun HistoryScreen(
     diary: MealDiary,
     initial: LocalDate,
     onDay: (LocalDate) -> Unit,
-    onRecord: (LocalDate, String) -> Unit
+    onRecord: (LocalDate, String) -> Unit,
+    onFeedback: (String) -> Unit
 ) {
     var cursor by rememberSaveable { mutableStateOf(initial.toString()) }
     var period by rememberSaveable { mutableStateOf("week") }
@@ -50,29 +54,40 @@ internal fun HistoryScreen(
         "week" -> first.plusDays(6)
         else -> date
     }
-    val days = nutritionQuery(diary, first, last) { diary.history(first, last) }
-    if (days == null) {
+    val loaded = nutritionQuery(diary, first, last) {
+        val days = diary.history(first, last)
+        days to historySummary(days)
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    var details by rememberSaveable(first, last) { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        exporting = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val rows = loaded?.first ?: diary.history(first, last)
+                    val stream = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: error("Não foi possível abrir o arquivo selecionado.")
+                    BufferedWriter(stream.writer(Charsets.UTF_8)).use { NutritionCsvExport.writeCsv(rows, it) }
+                }
+                onFeedback("CSV exportado com sucesso.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onFeedback("Falha ao exportar CSV. Confira o acesso ao arquivo e o espaço disponível.")
+            } finally {
+                exporting = false
+            }
+        }
+    }
+    if (loaded == null) {
         NutritionLoading()
         return
     }
-    val summary = remember(days) { historySummary(days) }
-    val context = LocalContext.current
-    var exportStatus by remember { mutableStateOf<String?>(null) }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val csv = NutritionCsvExport.buildCsv(days)
-            context.contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(csv.toByteArray(Charsets.UTF_8))
-                stream.flush()
-            } ?: error("Não foi possível abrir o arquivo selecionado.")
-        }.onSuccess {
-            exportStatus = "CSV exportado com sucesso."
-            Toast.makeText(context, "CSV exportado.", Toast.LENGTH_SHORT).show()
-        }.onFailure { err ->
-            exportStatus = "Falha ao exportar CSV: ${err.message ?: "erro de escrita"}"
-        }
-    }
+    val (days, summary) = loaded
     val largestKnownEnergy = remember(days) {
         days.filter { it.recorded }.maxOfOrNull { consumedTotals(it.meals)[0].known ?: 0.0 } ?: 0.0
     }
@@ -90,60 +105,45 @@ internal fun HistoryScreen(
         verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.md)
     ) {
         item(key = "header") {
-            LingoSectionHeader(title = "Histórico nutricional")
-            LingoCard(containerColor = LingoTokens.colors.surfaceCard) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("day" to "Dia", "week" to "Semana", "month" to "Mês").forEach { (id, label) ->
-                        FilterChip(
-                            selected = period == id,
-                            onClick = { period = id },
-                            label = { Text(label) },
-                            modifier = Modifier.defaultMinSize(minHeight = LingoTokens.minTouchTarget)
-                        )
-                    }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf("day" to "Dia", "week" to "Semana", "month" to "Mês").forEach { (id, label) ->
+                    FilterChip(selected = period == id, onClick = { period = id }, label = { Text(label) })
                 }
-                PeriodStepper(first, last, { step(-1) }, { step(1) })
+                TextButton(
+                    onClick = { exportLauncher.launch(NutritionCsvExport.suggestedFilename(first, last)) },
+                    enabled = !exporting && days.any { it.meals.isNotEmpty() }
+                ) { Text(if (exporting) "Exportando…" else "Exportar CSV") }
             }
+            PeriodStepper(first, last, { step(-1) }, { step(1) })
         }
-        item(key = "period") {
+        item(key = "totals") {
             LingoCard(
                 containerColor = LingoTokens.colors.successContainer,
-                contentColor = LingoTokens.colors.onSuccessContainer
+                contentColor = LingoTokens.colors.onSuccessContainer,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                Text("Registros no período", style = MaterialTheme.typography.titleMedium)
-                Text("${summary.recordedDays} de ${days.size} dias com registros", style = MaterialTheme.typography.titleLarge)
-                LingoBadge(
-                    text = "${summary.confirmedDays} dias completos",
-                    tone = if (summary.confirmedDays > 0) LingoTone.Success else LingoTone.Neutral
-                )
-                NutritionAction(
-                    label = "Exportar CSV",
-                    onClick = { exportLauncher.launch(NutritionCsvExport.suggestedFilename(first, last)) },
-                    enabled = days.any { it.meals.isNotEmpty() }
-                )
-                exportStatus?.let { LingoFeedbackBanner(message = it) }
-            }
-        }
-        item(key = "totals") { HistoryPeriodTotals(summary, days) }
-        if (summary.frequency.isNotEmpty()) item(key = "frequency") {
-            LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                LingoSectionHeader(title = "Refeições mais registradas")
-                summary.frequency.take(5).forEach { (name, count) ->
-                    Text("$name · $count", style = MaterialTheme.typography.bodyMedium)
+                val count = when {
+                    days.size > 1 -> "${summary.recordedDays} de ${days.size} dias com registros · " +
+                        if (summary.confirmedDays == 1) "1 completo" else "${summary.confirmedDays} completos"
+                    summary.confirmedDays == 1 -> "Dia completo"
+                    summary.recordedDays == 1 -> "Registro parcial"
+                    else -> "Sem registro"
+                }
+                Text(count, style = MaterialTheme.typography.titleSmall)
+                Text("Consumido · " + (summary.consumed?.let(::summaryLine) ?: "Sem registros"),
+                    style = MaterialTheme.typography.bodySmall)
+                Text("Planejado · " + (summary.planned?.let(::summaryLine) ?: "Sem planejamento"),
+                    style = MaterialTheme.typography.bodySmall)
+                if (summary.recordedDays > 0) TextButton(onClick = { details = !details }) {
+                    Text(if (details) "Ocultar detalhes" else "Ver médias e nutrientes")
                 }
             }
         }
+        if (details && summary.recordedDays > 0) item(key = "details") { HistoryDetails(summary, days) }
+        if (period == "week") item(key = "week-energy") { WeeklyEnergyCard(days) }
         item(key = "days") { LingoSectionHeader(title = "Registros por dia") }
         if (summary.recordedDays == 0) item(key = "empty") {
-            LingoCard(containerColor = LingoTokens.colors.surfaceMuted) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LingoPuppy(PuppyPose.SLEEP, modifier = Modifier.size(60.dp))
-                    LingoSectionHeader(
-                        title = "Nenhum consumo no período",
-                        subtitle = "Abra um dia para registrar o que você consumiu."
-                    )
-                }
-            }
+            LingoEmptyState("Nenhum consumo no período", "Abra um dia para registrar o que você consumiu.")
         }
         items(days.reversed(), key = { it.date.toString() }) { day ->
             HistoryRow(day, largestKnownEnergy, { onDay(day.date) }, { onRecord(day.date, it) })
@@ -152,18 +152,12 @@ internal fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryPeriodTotals(summary: HistorySummary, days: List<HistoryDay>) {
-    val recordedMeals = remember(days) { days.filter { it.recorded }.flatMap { it.meals } }
-    LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Text("Planejado no período", style = MaterialTheme.typography.titleMedium)
-        Text(summary.planned?.let(::summaryLine) ?: "Sem planejamento", style = MaterialTheme.typography.bodyMedium)
-        HorizontalDivider()
-        Text("Consumido registrado", style = MaterialTheme.typography.titleMedium)
-        Text(summary.consumed?.let(::summaryLine) ?: "Sem registros", style = MaterialTheme.typography.bodyMedium)
-        if (recordedMeals.isNotEmpty()) {
-            val extended = remember(recordedMeals) { consumedExtendedTotals(recordedMeals) }
+private fun HistoryDetails(summary: HistorySummary, days: List<HistoryDay>) {
+    val extended = nutritionQuery(days) { consumedExtendedTotals(days.flatMap { it.meals }) }
+    LingoCard {
+        if (extended != null) {
             Text("Nutrientes estendidos consumidos", style = MaterialTheme.typography.titleSmall)
-            ExtendedNutrient.highPriority.forEach { nutrient ->
+            ExtendedNutrient.entries.forEach { nutrient ->
                 val formatted = Nutrition.formatExtended(extended.getValue(nutrient), nutrient)
                 Text("${nutrient.labelPt}: $formatted", style = MaterialTheme.typography.bodySmall)
             }
@@ -177,6 +171,13 @@ private fun HistoryPeriodTotals(summary: HistorySummary, days: List<HistoryDay>)
                 val rendered = Nutrition.format(amount, index)
                 Text("${nutrientNames[index]} · $rendered $unit · ${summary.knownDays[index]} dias com valor numérico",
                     style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (summary.frequency.isNotEmpty()) {
+            HorizontalDivider()
+            Text("Refeições mais registradas", style = MaterialTheme.typography.titleMedium)
+            summary.frequency.take(5).forEach { (name, count) ->
+                Text("$name · $count", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -196,12 +197,11 @@ private fun HistoryRow(day: HistoryDay, max: Double, onOpen: () -> Unit, onRecor
         else -> LingoTone.Neutral
     }
     val totals = remember(day) { if (day.recorded) consumedTotals(day.meals) else null }
-    LingoCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NutritionMark(NutritionSymbol.HISTORY)
-            LingoSectionHeader(title = dated)
+    LingoCard(onClick = onOpen, contentPadding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(dated, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            LingoBadge(text = state, tone = tone)
         }
-        LingoBadge(text = state, tone = tone)
         if (totals != null) {
             Text(summaryLine(totals), style = MaterialTheme.typography.bodySmall)
             val energy = totals[0].known
@@ -224,6 +224,6 @@ private fun HistoryRow(day: HistoryDay, max: Double, onOpen: () -> Unit, onRecor
                 }
             }
         }
-        TextButton(onClick = onOpen) { Text("Abrir cardápio do dia") }
+        Text("Abrir cardápio do dia", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     }
 }

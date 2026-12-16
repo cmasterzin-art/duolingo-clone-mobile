@@ -8,9 +8,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import br.app.lingo.core.LingoAction
 import br.app.lingo.core.LingoCard
 import br.app.lingo.core.LingoTokens
 
@@ -34,8 +38,8 @@ internal fun DailyMealCard(
     val canChange = meal?.pinned != true
 
     LingoCard(
-        containerColor = if (isNext) colors.successContainer else scheme.surfaceContainerLowest,
-        contentColor = if (isNext) colors.onSuccessContainer else scheme.onSurface,
+        containerColor = if (record != null) colors.successContainer else scheme.surfaceContainerLowest,
+        contentColor = if (record != null) colors.onSuccessContainer else scheme.onSurface,
         borderColor = if (isNext) colors.success.copy(alpha = 0.45f) else colors.notebookBorder,
         contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 2.dp)
     ) {
@@ -58,34 +62,40 @@ internal fun DailyMealCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = if (record != null || isNext) colors.success else scheme.onSurfaceVariant
                     )
-                    Text(record?.name ?: meal?.planned?.name ?: "Em aberto", style = MaterialTheme.typography.titleMedium)
+                    Text(record?.name ?: meal?.planned?.name ?: "Em aberto", style = MaterialTheme.typography.titleSmall)
                 }
             }
-            val primary = when {
-                meal == null -> "Escolher refeição"
-                record == null -> "Fiz esta refeição"
-                else -> "Ver registro"
-            }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 35.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 43.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (isNext) {
-                        FilledTonalButton(
+                        LingoAction(
+                            text = "Fiz",
                             onClick = onPrimary,
-                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.success, contentColor = colors.onSuccess)
-                        ) { Text(primary) }
+                            modifier = Modifier.semantics {
+                                text = AnnotatedString("Fiz esta refeição")
+                                contentDescription = "Fiz esta refeição, $label"
+                            },
+                            compact = true,
+                            uppercase = false
+                        )
                     } else {
                         TextButton(
                             onClick = onPrimary,
+                            contentPadding = PaddingValues(horizontal = 0.dp),
                             colors = ButtonDefaults.textButtonColors(contentColor = colors.success)
                         ) {
                             if (record != null) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                             }
-                            Text(primary)
+                            Text(when {
+                                meal == null -> "Escolher refeição"
+                                record != null -> "Ver registro"
+                                else -> "Fiz esta refeição"
+                            })
                         }
                     }
                 }
@@ -107,11 +117,13 @@ internal fun DailyMealCard(
                             DropdownMenuItem(text = { Text("Repetir de ontem") }, onClick = { pick(DailyMealAction.REPEAT) })
                         }
                         if (meal != null) {
+                            if (canChange) HorizontalDivider()
                             DropdownMenuItem(text = { Text("Ver ficha da refeição") }, onClick = { pick(DailyMealAction.DETAILS) })
                             if (canChange) {
                                 DropdownMenuItem(text = { Text("Ajustar porções") }, onClick = { pick(DailyMealAction.PORTIONS) })
                                 DropdownMenuItem(text = { Text("Adicionar alimento") }, onClick = { pick(DailyMealAction.ADD_FOOD) })
                             }
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(if (canChange) "Fixar refeição" else "Desafixar refeição") },
                                 onClick = { pick(DailyMealAction.PIN) }
@@ -120,11 +132,13 @@ internal fun DailyMealCard(
                                 text = { Text(if (favorite) "Remover dos favoritos" else "Favoritar receita") },
                                 onClick = { pick(DailyMealAction.FAVORITE) }
                             )
-                            if (canChange && category == "drink") {
-                                DropdownMenuItem(text = { Text("Retirar bebida") }, onClick = { pick(DailyMealAction.REMOVE_DRINK) })
+                            if (canChange && category == "drink" && record == null) {
+                                HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Retirar bebida", color = scheme.error) }, onClick = { pick(DailyMealAction.REMOVE_DRINK) })
                             }
                             if (record != null) {
-                                DropdownMenuItem(text = { Text("Desmarcar consumo") }, onClick = { pick(DailyMealAction.CLEAR) })
+                                HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Desmarcar consumo", color = scheme.error) }, onClick = { pick(DailyMealAction.CLEAR) })
                             }
                         }
                     }

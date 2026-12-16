@@ -5,13 +5,19 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.PlaybackParams
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import br.app.lingo.feature.languages.EmbeddedSpeech
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +25,8 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -119,6 +127,11 @@ object SpeakingPreferences {
 
 object SpeakingRecordingStorage {
     private const val TMP_DIR = "speaking_tmp"
+    // Shared across screen instances, including Activity recreation during WAV finalization.
+    private val activeFiles = ConcurrentHashMap.newKeySet<File>()
+
+    internal fun protect(file: File) { activeFiles.add(file) }
+    internal fun unprotect(file: File) { activeFiles.remove(file) }
 
     fun tempDir(context: Context): File = File(context.cacheDir, TMP_DIR)
 
@@ -126,7 +139,7 @@ object SpeakingRecordingStorage {
         val dir = tempDir(context)
         if (!dir.exists()) dir.mkdirs()
         val safeId = activityId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-        return File(dir, "rec_${safeId}_${System.currentTimeMillis()}.wav")
+        return File(dir, "rec_${safeId}_${UUID.randomUUID()}.wav")
     }
 
     /**
@@ -139,7 +152,7 @@ object SpeakingRecordingStorage {
         if (!dir.exists()) return 0
         var deleted = 0
         dir.listFiles()?.forEach { file ->
-            if (file.isFile && file.delete()) {
+            if (file !in activeFiles && file.isFile && file.delete()) {
                 deleted++
             }
         }
@@ -150,13 +163,25 @@ object SpeakingRecordingStorage {
         cleanupTempRecordings(context, SpeakingPreferences.keepRecordings(db))
 
     fun deleteFileQuietly(file: File?) {
-        if (file != null && file.exists()) {
+        if (file != null && file !in activeFiles) {
             runCatching { file.delete() }
         }
     }
 }
 
-class VoiceRecorder(private val context: Context) {
+class VoiceRecorder(context: Context) {
+    enum class State { Idle, Recording, Stopping }
+
+    private companion object {
+        const val MAX_DURATION_MS = 120_000L
+        const val MAX_SAMPLES = WavAudioFormat.SAMPLE_RATE_HZ * MAX_DURATION_MS / 1000
+    }
+
+    // This work must finish even when the composable has already been disposed.
+    private val io = CoroutineScope(Dispatchers.IO)
+    private val _state = MutableStateFlow(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
     private val appContext = context.applicationContext
 
     private val _isRecording = MutableStateFlow(false)
@@ -174,20 +199,23 @@ class VoiceRecorder(private val context: Context) {
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
-    private var audioRecord: AudioRecord? = null
-    private var recordingThread: Thread? = null
+    private var recordingJob: Job? = null
     private var mediaPlayer: MediaPlayer? = null
 
-    @Volatile
     private var activeFile: File? = null
 
     fun hasRecordPermission(): Boolean =
         ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
+    @Synchronized
     @SuppressLint("MissingPermission")
     fun startRecording(activityId: String): File? {
-        if (_isRecording.value) return activeFile
+        when (_state.value) {
+            State.Recording -> return activeFile
+            State.Stopping -> return null
+            State.Idle -> Unit
+        }
         if (!hasRecordPermission()) {
             _lastError.value = "Permissão de microfone não concedida."
             return null
@@ -221,113 +249,136 @@ class VoiceRecorder(private val context: Context) {
             return null
         }
 
-        val outFile = SpeakingRecordingStorage.newTempWavFile(appContext, activityId)
+        val outFile = try {
+            SpeakingRecordingStorage.newTempWavFile(appContext, activityId)
+        } catch (_: Exception) {
+            recorder.release()
+            _lastError.value = "Não foi possível criar o arquivo de áudio."
+            return null
+        }
+        activeFile?.let(SpeakingRecordingStorage::unprotect)
+        SpeakingRecordingStorage.protect(outFile)
         activeFile = outFile
-        audioRecord = recorder
         _durationMs.value = 0L
         _amplitude.value = 0f
+        _state.value = State.Recording
         _isRecording.value = true
-
-        val thread = Thread({
-            var totalPcmBytes = 0L
-            val startedAt = System.currentTimeMillis()
-            val shortBuf = ShortArray(bufferBytes / 2)
-            val byteBuf = ByteArray(bufferBytes)
-            var raf: RandomAccessFile? = null
-            try {
-                raf = RandomAccessFile(outFile, "rw")
-                raf.write(ByteArray(WavAudioFormat.HEADER_SIZE_BYTES))
-                recorder.startRecording()
-                while (_isRecording.value) {
-                    val readShorts = recorder.read(shortBuf, 0, shortBuf.size)
-                    if (readShorts > 0) {
-                        for (i in 0 until readShorts) {
-                            val s = shortBuf[i].toInt()
-                            byteBuf[i * 2] = (s and 0xFF).toByte()
-                            byteBuf[i * 2 + 1] = ((s ushr 8) and 0xFF).toByte()
-                        }
-                        val bytesWritten = readShorts * 2
-                        raf.write(byteBuf, 0, bytesWritten)
-                        totalPcmBytes += bytesWritten
-                        val (rms, _) = WavAudioFormat.computeRmsAndPeak(shortBuf, readShorts)
-                        _amplitude.value = WavAudioFormat.normalizedAmplitude(rms)
-                        _durationMs.value = System.currentTimeMillis() - startedAt
-                    }
-                }
-                WavAudioFormat.writeWavHeader(raf, totalPcmBytes)
-            } catch (_: Exception) {
-                _lastError.value = "Erro ao gravar o áudio local."
-            } finally {
-                runCatching { raf?.close() }
-                runCatching { recorder.stop() }
-                runCatching { recorder.release() }
-                audioRecord = null
-                _isRecording.value = false
-                _amplitude.value = 0f
-            }
-        }, "lingo-voice-recorder")
-        recordingThread = thread
-        thread.start()
+        recordingJob = io.launch { capture(recorder, outFile, bufferBytes) }
         return outFile
     }
 
+    private suspend fun capture(recorder: AudioRecord, file: File, bufferBytes: Int) {
+        var samples = 0L
+        try {
+            val shortBuf = ShortArray(bufferBytes / 2)
+            val byteBuf = ByteBuffer.allocate(bufferBytes).order(ByteOrder.LITTLE_ENDIAN)
+            val pcm = byteBuf.asShortBuffer()
+            RandomAccessFile(file, "rw").use { output ->
+                output.write(ByteArray(WavAudioFormat.HEADER_SIZE_BYTES))
+                if (_state.value == State.Recording) {
+                    recorder.startRecording()
+                    check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                }
+                val started = SystemClock.elapsedRealtime()
+                while (_state.value == State.Recording && samples < MAX_SAMPLES &&
+                    SystemClock.elapsedRealtime() - started < MAX_DURATION_MS
+                ) {
+                    val count = minOf(shortBuf.size, (MAX_SAMPLES - samples).toInt())
+                    val read = recorder.read(shortBuf, 0, count, AudioRecord.READ_NON_BLOCKING)
+                    if (read < 0) {
+                        _lastError.value = "Falha na leitura do microfone."
+                        break
+                    }
+                    if (read == 0) {
+                        delay(20)
+                        continue
+                    }
+                    pcm.clear()
+                    pcm.put(shortBuf, 0, read)
+                    output.write(byteBuf.array(), 0, read * 2)
+                    samples += read
+                    val (rms, _) = WavAudioFormat.computeRmsAndPeak(shortBuf, read)
+                    _amplitude.value = WavAudioFormat.normalizedAmplitude(rms)
+                    _durationMs.value = samples * 1000L / WavAudioFormat.SAMPLE_RATE_HZ
+                }
+                stopRecording()
+                WavAudioFormat.writeWavHeader(output, samples * 2)
+            }
+        } catch (_: Exception) {
+            _lastError.value = "Erro ao gravar o áudio local."
+            samples = 0
+        } finally {
+            stopRecording()
+            runCatching { recorder.stop() }
+            runCatching { recorder.release() }
+            if (samples == 0L) runCatching { file.delete() }
+            _amplitude.value = 0f
+            _state.value = State.Idle
+        }
+    }
+
+    /** Requests a stop. The file is ready for playback only after the worker publishes Idle. */
+    @Synchronized
     fun stopRecording(): File? {
-        if (!_isRecording.value) return activeFile
-        _isRecording.value = false
-        runCatching { recordingThread?.join(1_500L) }
-        recordingThread = null
+        if (_state.value == State.Recording) {
+            _state.value = State.Stopping
+            _isRecording.value = false
+        }
         return activeFile
     }
 
     fun playRecording(file: File, speed: Float = 1f, onError: () -> Unit = {}) {
         stopPlayback()
-        if (!file.exists() || file.length() <= WavAudioFormat.HEADER_SIZE_BYTES) {
+        if (_state.value != State.Idle || !file.exists() || file.length() <= WavAudioFormat.HEADER_SIZE_BYTES) {
             onError()
             return
         }
+        fun fail() {
+            stopPlayback()
+            onError()
+        }
         try {
-            val player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                setDataSource(file.absolutePath)
-                setOnPreparedListener { prepared ->
-                    runCatching {
-                        prepared.playbackParams = PlaybackParams().allowDefaults().setSpeed(speed)
-                        _isPlaying.value = true
-                        if (!prepared.isPlaying) prepared.start()
-                    }.onFailure {
-                        _isPlaying.value = false
-                        onError()
-                    }
-                }
-                setOnCompletionListener { _isPlaying.value = false }
-                setOnErrorListener { _, _, _ ->
-                    _isPlaying.value = false
-                    onError()
-                    true
-                }
-            }
+            val player = EmbeddedSpeech.filePlayer(file)
             mediaPlayer = player
+            player.setOnPreparedListener { prepared ->
+                if (mediaPlayer !== prepared) return@setOnPreparedListener
+                runCatching {
+                    prepared.playbackParams = PlaybackParams().allowDefaults().setSpeed(speed)
+                    if (!prepared.isPlaying) prepared.start()
+                    _isPlaying.value = true
+                }.onFailure { fail() }
+            }
+            player.setOnCompletionListener { if (mediaPlayer === it) stopPlayback() }
+            player.setOnErrorListener { failed, _, _ ->
+                if (mediaPlayer === failed) fail()
+                true
+            }
             player.prepareAsync()
         } catch (_: Exception) {
-            _isPlaying.value = false
-            onError()
+            fail()
         }
     }
 
     fun stopPlayback() {
-        _isPlaying.value = false
-        runCatching { mediaPlayer?.stop() }
-        runCatching { mediaPlayer?.release() }
+        val player = mediaPlayer
         mediaPlayer = null
+        _isPlaying.value = false
+        runCatching { player?.release() }
     }
 
-    fun release() {
-        stopRecording()
+    @Synchronized
+    internal fun finishAttempt(keepRecordings: Boolean) {
+        val file = stopRecording()
         stopPlayback()
+        activeFile = null
+        val writer = recordingJob
+        recordingJob = null
+        if (file != null) io.launch {
+            writer?.join()
+            SpeakingRecordingStorage.unprotect(file)
+            if (!keepRecordings) SpeakingRecordingStorage.deleteFileQuietly(file)
+        }
     }
+
+    fun release() = finishAttempt(keepRecordings = true)
 }

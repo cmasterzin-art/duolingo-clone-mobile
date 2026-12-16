@@ -12,6 +12,12 @@ import java.time.ZonedDateTime
 import java.time.Duration
 import kotlinx.coroutines.delay
 
+/** Calendar dates stored in preference keys have exactly four year digits. */
+internal fun canonicalDay(raw: String): LocalDate? {
+    if (raw.length != 10) return null
+    return runCatching { LocalDate.parse(raw) }.getOrNull()?.takeIf { it.toString() == raw }
+}
+
 @Composable
 fun localCalendarDay(): LocalDate {
     val context = LocalContext.current

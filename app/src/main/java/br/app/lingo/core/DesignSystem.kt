@@ -1,8 +1,10 @@
 package br.app.lingo.core
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,11 +18,13 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -40,6 +44,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+
+/** Place above the scrolling content, inside the insets provided by the app scaffold. */
+@Composable
+fun LingoTopBar(title: String, onBack: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+            }
+            Text(
+                title, Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
 
 enum class LingoTone {
     Neutral,
@@ -64,7 +88,7 @@ private fun toneColors(tone: LingoTone): Pair<Color, Color> {
 }
 
 /**
- * Editorial notebook card with consistent border, warm surface tone, and generous inner rhythm.
+ * Flat white card with a 2 dp rim and a 3 dp lip, matching the tactile tiles.
  */
 @Composable
 fun LingoCard(
@@ -77,35 +101,39 @@ fun LingoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val border = BorderStroke(1.dp, borderColor)
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
-            color = containerColor,
-            contentColor = contentColor,
-            shape = shape,
-            border = border
-        ) {
-            Column(
-                modifier = Modifier.padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.sm),
-                content = content
-            )
-        }
-    } else {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            color = containerColor,
-            contentColor = contentColor,
-            shape = shape,
-            border = border
-        ) {
-            Column(
-                modifier = Modifier.padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.sm),
-                content = content
-            )
+    val border = BorderStroke(2.dp, borderColor)
+    val lip = 3.dp
+    Box(modifier.fillMaxWidth()) {
+        Box(Modifier.matchParentSize().padding(top = lip).background(borderColor, shape))
+        if (onClick != null) {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth().padding(bottom = lip),
+                color = containerColor,
+                contentColor = contentColor,
+                shape = shape,
+                border = border
+            ) {
+                Column(
+                    modifier = Modifier.padding(contentPadding),
+                    verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.sm),
+                    content = content
+                )
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = lip),
+                color = containerColor,
+                contentColor = contentColor,
+                shape = shape,
+                border = border
+            ) {
+                Column(
+                    modifier = Modifier.padding(contentPadding),
+                    verticalArrangement = Arrangement.spacedBy(LingoTokens.spacing.sm),
+                    content = content
+                )
+            }
         }
     }
 }
@@ -355,7 +383,7 @@ fun LingoMetricStrip(
                 modifier = Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = RoundedCornerShape(LingoTokens.radius.sm),
-                border = BorderStroke(1.dp, LingoTokens.colors.notebookBorder)
+                border = BorderStroke(2.dp, LingoTokens.colors.notebookBorder)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -424,7 +452,7 @@ fun LingoStepper(
                 ),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             shape = RoundedCornerShape(LingoTokens.radius.sm),
-            border = BorderStroke(1.dp, LingoTokens.colors.notebookBorder)
+            border = BorderStroke(2.dp, LingoTokens.colors.notebookBorder)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -457,7 +485,7 @@ fun LingoEmptyState(
     title: String,
     message: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = Icons.Default.Info,
+    icon: ImageVector? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
@@ -476,6 +504,8 @@ fun LingoEmptyState(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
+            } else {
+                LingoPuppy(PuppyPose.SLEEP, Modifier.size(56.dp))
             }
             Text(
                 text = title,

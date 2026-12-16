@@ -1,8 +1,27 @@
 package br.app.lingo.feature.languages
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -12,430 +31,372 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import br.app.lingo.core.LingoAction
 import br.app.lingo.core.LingoProgress
 import br.app.lingo.core.LingoPuppy
+import br.app.lingo.core.LingoSectionHeader
+import br.app.lingo.core.LingoTile
 import br.app.lingo.core.LingoTokens
 import br.app.lingo.core.PuppyPose
-import java.util.Locale
-import kotlin.math.roundToInt
+import br.app.lingo.core.lipOf
+import br.app.lingo.core.rememberReducedMotion
+import br.app.lingo.domain.learning.Lesson
 
-internal enum class TrailKind(val label: String) {
-    LESSON("Lição"),
-    REVIEW("Revisar unidade"),
-    STORY("Histórias"),
-    DIALOGUE("Diálogos"),
-    LISTENING("Escuta"),
-    SPEAKING("Prática oral")
-}
+@Composable
+internal fun unitColor(unitIndex: Int): Color = LingoTokens.colors.unitColors.let { it[unitIndex.mod(it.size)] }
 
-internal enum class TrailState(val label: String) {
-    AVAILABLE("Disponível"),
-    COMPLETE("Concluída"),
-    NEXT("Próxima lição"),
-    ACTIVE("Em andamento")
-}
-
-private enum class TrailScene { WELCOME, FAMILY, HOME, FOOD, MARKET, TRAVEL, WORK, SPEECH }
-
-private fun trailScene(unit: String): TrailScene {
-    val title = unit.lowercase(Locale.ROOT)
-    return when {
-        listOf("família", "pessoas").any(title::contains) -> TrailScene.FAMILY
-        listOf("casa", "rotina").any(title::contains) -> TrailScene.HOME
-        listOf("pedidos", "refei", "aliment", "comida", "restaurante", "café").any(title::contains) -> TrailScene.FOOD
-        listOf("compras", "preço", "roupa", "loja").any(title::contains) -> TrailScene.MARKET
-        listOf("viag", "transporte", "cidade", "trajeto", "deslocamento").any(title::contains) -> TrailScene.TRAVEL
-        listOf("trabalho", "profiss", "estudo", "compromisso").any(title::contains) -> TrailScene.WORK
-        listOf("encontro", "saudaç", "apresenta").any(title::contains) -> TrailScene.WELCOME
-        else -> TrailScene.SPEECH
-    }
-}
-
+/** Coloured unit banner that opens every stretch of the path. */
 @Composable
 internal fun TrailChapter(
     unit: String,
     number: Int,
     total: Int,
     done: Int,
-    current: Boolean
+    current: Boolean,
+    review: () -> Unit
 ) {
-    val scene = trailScene(unit)
-    val colors = LingoTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    val (background, ink) = when (scene) {
-        TrailScene.WELCOME -> colors.heroBg to colors.heroOnBg
-        TrailScene.HOME, TrailScene.TRAVEL -> colors.infoContainer to colors.onInfoContainer
-        TrailScene.FOOD, TrailScene.FAMILY -> colors.successContainer to colors.onSuccessContainer
-        TrailScene.MARKET, TrailScene.WORK -> colors.warningContainer to colors.onWarningContainer
-        TrailScene.SPEECH -> scheme.primaryContainer to scheme.onPrimaryContainer
-    }
+    val color = unitColor(number - 1)
+    val completed = total == done
     val level = unit.substringBefore(" · ").takeIf { it in setOf("Pré-A1", "A1", "A1+", "A2") } ?: "Pré-A1"
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 4.dp),
-        color = background,
-        contentColor = ink,
-        shape = RoundedCornerShape(23.dp)
-    ) {
-        Column(Modifier.padding(horizontal = 17.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val shape = RoundedCornerShape(LingoTokens.radius.lg)
+    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
+        Box(Modifier.matchParentSize().padding(top = 5.dp).background(lipOf(color), shape))
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 5.dp).background(color, shape).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("UNIDADE $number  ·  $level", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        "Unidade $number, nível $level",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.86f)
+                    )
                     Text(
                         unit.substringAfter(" · "),
                         modifier = Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White
                     )
                 }
-                if (LocalDensity.current.fontScale < 1.6f) {
-                    SceneTile(scene, ink, Modifier.size(54.dp))
-                }
-            }
-            Text(
-                when {
-                    total == done -> "Unidade concluída · $done/$total lições"
-                    current -> "Unidade atual · $done/$total lições"
-                    else -> "$done/$total lições"
-                },
-                style = MaterialTheme.typography.labelMedium
-            )
-            LingoProgress(
-                done.toFloat() / total,
-                Modifier.fillMaxWidth().height(6.dp),
-                color = if (scene == TrailScene.WELCOME) colors.heroAccent else ink,
-                trackColor = ink.copy(alpha = 0.21f)
-            )
-        }
-    }
-}
-
-// The same midpoint is computed by two adjacent lazy items. Connectors stay continuous
-// with different row heights and without a Canvas or coordinates spanning the whole list.
-private val wave = floatArrayOf(0.50f, 0.28f, 0.36f, 0.61f, 0.73f, 0.60f, 0.43f, 0.27f, 0.39f, 0.56f)
-internal fun trailPosition(step: Int): Float = wave[Math.floorMod(step, wave.size)]
-
-@Composable
-internal fun TrailTrackNode(
-    trackWidth: Dp,
-    position: Int,
-    last: Boolean,
-    title: String,
-    kind: TrailKind,
-    state: TrailState,
-    progress: Float?,
-    decorate: Boolean,
-    unit: String,
-    onOpen: () -> Unit,
-    onContinue: () -> Unit
-) {
-    val colors = LingoTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val nodeSize = (trackWidth * 0.22f).coerceIn(62.dp, 76.dp)
-    val ringSpace = 7.dp
-    val depth = 7.dp
-    val markerHeight = nodeSize + depth + ringSpace * 2
-    val decorated = decorate && trackWidth >= 250.dp && density.fontScale < 1.45f
-    val el = trailPosition(position)
-    val captionAlignment = remember(el) {
-        Alignment { child, track, _ ->
-            val left = (track.width * el - child.width / 2f).roundToInt()
-            IntOffset(left.coerceIn(0, (track.width - child.width).coerceAtLeast(0)), 0)
-        }
-    }
-    val highlighted = state == TrailState.ACTIVE || state == TrailState.NEXT
-    val amber = colors.heroAccent
-    val face: Color
-    val ink: Color
-    val base: Color
-    when {
-        state == TrailState.ACTIVE -> {
-            face = amber; ink = colors.heroOnAccent; base = colors.warning
-        }
-        state == TrailState.NEXT -> {
-            face = scheme.primary; ink = scheme.onPrimary; base = lerp(scheme.primary, colors.heroBg, 0.55f)
-        }
-        state == TrailState.COMPLETE -> {
-            face = colors.success; ink = colors.onSuccess; base = lerp(colors.success, Color.Black, 0.23f)
-        }
-        kind == TrailKind.REVIEW -> {
-            face = colors.warningContainer; ink = colors.onWarningContainer
-            base = lerp(face, ink, 0.28f)
-        }
-        kind != TrailKind.LESSON -> {
-            face = colors.infoContainer; ink = colors.onInfoContainer
-            base = lerp(face, ink, 0.28f)
-        }
-        else -> {
-            face = scheme.primaryContainer; ink = scheme.onPrimaryContainer; base = lerp(face, ink, 0.28f)
-        }
-    }
-    Column(
-        Modifier.fillMaxWidth().drawWithCache {
-            fun nodeX(fraction: Float) = size.width * fraction
-            val inc = trailPosition(position - 1)
-            val out = trailPosition(position + 1)
-            val x = nodeX(el)
-            val y = (ringSpace + nodeSize / 2).toPx()
-            val start = nodeX((inc + el) / 2f)
-            val end = nodeX((out + el) / 2f)
-            val path = Path()
-            if (position > 0) {
-                path.moveTo(start, 0f)
-                path.cubicTo(start, y * 0.4f, x, y * 0.63f, x, y)
-            } else path.moveTo(x, y)
-            if (!last) {
-                val rise = size.height - y
-                path.cubicTo(x, y + rise * 0.37f, end, size.height - rise * 0.4f, end, size.height)
-            }
-            onDrawBehind {
-                drawPath(path, colors.notebookBorder, style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
-            }
-        }
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(markerHeight).drawWithCache {
-                val radius = nodeSize.toPx() / 2f
-                val ringRadius = radius + 3.75.dp.toPx()
-                val center = Offset(size.width * el, ringSpace.toPx() + radius)
-                val baseCenter = center + Offset(0f, depth.toPx())
-                val ringInk = if (state == TrailState.ACTIVE) colors.warning else scheme.primary
-                val ringStroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
-                onDrawBehind {
-                    if (highlighted) {
-                        drawCircle(
-                            ringInk.copy(alpha = if (progress == null) 0.42f else 0.25f),
-                            radius = ringRadius,
-                            center = center,
-                            style = ringStroke
-                        )
-                        if (progress != null && progress > 0f) {
-                            drawArc(
-                                ringInk, startAngle = -90f, sweepAngle = progress.coerceIn(0f, 1f) * 360f,
-                                useCenter = false, topLeft = center - Offset(ringRadius, ringRadius),
-                                size = Size(ringRadius * 2f, ringRadius * 2f), style = ringStroke
-                            )
-                        }
-                    }
-                    drawCircle(base, radius, baseCenter)
-                    drawCircle(face, radius, center)
-                }
-            }
-        ) {
-            if (decorated) {
-                val opposite = if (el < 0.50f) 0.75f else 0.23f
-                val decorationSize = 80.dp
-                val at = (trackWidth * opposite - decorationSize / 2).coerceAtLeast(0.dp)
-                if (position == 1 && kind == TrailKind.LESSON) {
-                    LingoPuppy(
-                        pose = if (state == TrailState.COMPLETE) PuppyPose.PROUD else PuppyPose.POINT,
-                        modifier = Modifier.absoluteOffset(x = at, y = 4.dp).size(decorationSize),
-                        animate = false
-                    )
-                } else {
-                    SceneTile(
-                        trailScene(unit),
-                        colors.info,
-                        Modifier.absoluteOffset(x = at + 9.dp, y = 17.dp).size(61.dp)
-                    )
-                }
-            }
-            Box(
-                Modifier.absoluteOffset(x = trackWidth * el - nodeSize / 2, y = ringSpace)
-                    .size(nodeSize, nodeSize + depth)
-                    .clip(RoundedCornerShape(nodeSize / 2))
-                    .semantics {
-                        contentDescription = buildString {
-                            append(title)
-                            if (kind == TrailKind.LESSON) append(", ").append(state.label)
-                            if (progress != null) append(", ").append((progress * 100).roundToInt()).append(" por cento")
-                        }
-                    }
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = if (kind == TrailKind.LESSON) "Ver lição" else "Abrir $title",
-                        onClick = onOpen
-                    )
-            ) {
                 Box(
-                    Modifier.size(nodeSize),
+                    Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(2.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Button, onClick = review)
+                        .semantics { contentDescription = "Revisar unidade $number" },
                     contentAlignment = Alignment.Center
                 ) {
-                    val glyph = when (state) {
-                        TrailState.COMPLETE -> Icons.Default.Check
-                        TrailState.NEXT, TrailState.ACTIVE -> Icons.Default.PlayArrow
-                        else -> if (kind == TrailKind.REVIEW) Icons.Default.Refresh else Icons.Default.Star
-                    }
-                    if (kind == TrailKind.LESSON || kind == TrailKind.REVIEW) {
-                        Icon(glyph, null, Modifier.size(31.dp), tint = ink)
-                    } else {
-                        ActivityGlyph(kind, ink, Modifier.size(31.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LingoProgress(
+                    done.toFloat() / total,
+                    Modifier.weight(1f),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.28f),
+                    height = 10.dp
+                )
+                Text(
+                    when {
+                        completed -> "Concluída"
+                        current -> "$done de $total, unidade atual"
+                        else -> "$done de $total"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+
+/** Horizontal sway of the path, as a share of the room each side of the centre. */
+private val zigzag = listOf(0f, -0.55f, -0.9f, -0.55f, 0f, 0.55f, 0.9f, 0.55f)
+private val puppyPoses = listOf(PuppyPose.STUDY, PuppyPose.WAVE, PuppyPose.REVIEW, PuppyPose.ENCOURAGE, PuppyPose.SLEEP)
+
+/**
+ * One stop on the zig-zag path: a round 3D button. Tapping opens a card under it with the
+ * lesson title, goal and the start button; the current stop floats a "start" bubble.
+ */
+@Composable
+internal fun TrailLesson(
+    lesson: Lesson,
+    unitIndex: Int,
+    routePosition: Int,
+    chapterSize: Int,
+    timesCompleted: Int,
+    active: Boolean,
+    recommended: Boolean,
+    activeProgress: Float,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onStart: () -> Unit
+) {
+    val tokens = LingoTokens.colors
+    val scheme = MaterialTheme.colorScheme
+    val color = unitColor(unitIndex)
+    val done = timesCompleted > 0
+    val highlighted = active || recommended
+    val status = when {
+        active -> "Em andamento"
+        recommended -> "Próxima lição"
+        done -> if (timesCompleted == 1) "Concluída" else "Concluída $timesCompleted vezes"
+        else -> "Lição disponível"
+    }
+    val showPuppy = chapterSize >= 3 && routePosition == 2 && !highlighted
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val room = ((maxWidth - 96.dp) / 2).coerceIn(0.dp, 84.dp)
+        val shift = room * zigzag[routePosition % zigzag.size]
+        Column(Modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.fillMaxWidth().padding(top = if (highlighted) 46.dp else 6.dp, bottom = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (showPuppy) {
+                    LingoPuppy(
+                        pose = puppyPoses[unitIndex % puppyPoses.size],
+                        modifier = Modifier
+                            .align(if (shift <= 0.dp) Alignment.CenterEnd else Alignment.CenterStart)
+                            .padding(horizontal = 6.dp)
+                            .size(96.dp)
+                    )
+                }
+                Box(Modifier.offset(x = shift), contentAlignment = Alignment.TopCenter) {
+                    TrailNode(
+                        color = color,
+                        done = done,
+                        highlighted = highlighted,
+                        active = active,
+                        progress = if (active) activeProgress else 0f,
+                        description = "${lesson.title}. $status",
+                        onClick = onToggle
+                    )
+                    if (highlighted && !expanded) {
+                        StartBubble(if (active) "Continuar" else "Começar", color, Modifier.offset(y = (-44).dp))
                     }
                 }
             }
+            if (expanded) {
+                LessonPopover(
+                    lesson = lesson,
+                    status = status,
+                    color = if (done || highlighted) color else scheme.surfaceContainerHighest,
+                    ink = if (done || highlighted) Color.White else scheme.onSurface,
+                    tailShift = shift,
+                    action = when {
+                        active -> "Continuar"
+                        done -> "Praticar de novo"
+                        else -> "Começar, +10 XP"
+                    },
+                    actionColor = if (done || highlighted) color else tokens.action,
+                    onStart = onStart
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TrailNode(
+    color: Color,
+    done: Boolean,
+    highlighted: Boolean,
+    active: Boolean,
+    progress: Float,
+    description: String,
+    onClick: () -> Unit
+) {
+    val tokens = LingoTokens.colors
+    val scheme = MaterialTheme.colorScheme
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val travel by animateDpAsState(if (pressed) 6.dp else 0.dp, tween(60), label = "node travel")
+    val colored = done || highlighted
+    val face = if (colored) color else tokens.track
+    val lip = if (colored) lipOf(color) else lipOf(tokens.track).copy(alpha = 0.55f)
+    val ring = tokens.track
+    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
         if (highlighted) {
-            val calloutColor = if (state == TrailState.ACTIVE) colors.warningContainer else scheme.primaryContainer
-            Box(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                Canvas(Modifier.absoluteOffset(x = trackWidth * el - 7.dp).size(14.dp, 8.dp)) {
-                    drawPath(Path().apply {
-                        moveTo(center.x, 0f)
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }, calloutColor)
+            Canvas(Modifier.size(96.dp)) {
+                val w = 8.dp.toPx()
+                val inset = w / 2
+                val arcSize = Size(size.width - w, size.height - w)
+                drawArc(ring, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
+                if (progress > 0f) {
+                    drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, Offset(inset, inset), arcSize, style = Stroke(w, cap = StrokeCap.Round))
                 }
-                Surface(
-                    modifier = Modifier.align(captionAlignment)
-                        .widthIn(max = 260.dp)
-                        .padding(horizontal = 8.dp)
-                        .padding(top = 7.dp),
-                    onClick = onContinue,
-                    shape = RoundedCornerShape(15.dp),
-                    color = calloutColor,
-                    contentColor = if (state == TrailState.ACTIVE) colors.onWarningContainer else scheme.onPrimaryContainer
+            }
+        }
+        Box(
+            Modifier
+                .size(width = 72.dp, height = 78.dp)
+                .clip(RoundedCornerShape(50))
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description }
+        ) {
+            Box(Modifier.align(Alignment.BottomCenter).size(72.dp).background(lip, CircleShape))
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .offset { IntOffset(0, travel.roundToPx()) }
+                    .background(face, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    when {
+                        active -> Icons.Default.PlayArrow
+                        done && !highlighted -> Icons.Default.Check
+                        else -> Icons.Default.Star
+                    },
+                    contentDescription = null,
+                    tint = if (colored) Color.White else scheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.size(34.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartBubble(text: String, color: Color, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val bob = if (reduced) null else {
+        val transition = rememberInfiniteTransition(label = "bubble")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = -6f,
+            animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
+            label = "bubble bob"
+        )
+    }
+    val tokens = LingoTokens.colors
+    val surface = MaterialTheme.colorScheme.surface
+    Column(
+        modifier.graphicsLayer { translationY = (bob?.value ?: 0f).dp.toPx() },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .background(surface, RoundedCornerShape(12.dp))
+                .border(2.dp, tokens.tileBorder, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text.uppercase(),
+                color = color,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.8.sp
+            )
+        }
+        Canvas(Modifier.size(width = 16.dp, height = 9.dp).offset(y = (-2).dp)) {
+            val tail = Path().apply {
+                moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close()
+            }
+            drawPath(tail, surface)
+            drawPath(tail, tokens.tileBorder, style = Stroke(2.dp.toPx()))
+            drawLine(surface, Offset(2.dp.toPx(), 0f), Offset(size.width - 2.dp.toPx(), 0f), 3.dp.toPx())
+        }
+    }
+}
+
+@Composable
+private fun LessonPopover(
+    lesson: Lesson,
+    status: String,
+    color: Color,
+    ink: Color,
+    tailShift: androidx.compose.ui.unit.Dp,
+    action: String,
+    actionColor: Color,
+    onStart: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.offset(x = tailShift).size(width = 22.dp, height = 11.dp)) {
+            drawPath(Path().apply {
+                moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close()
+            }, color)
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(color, RoundedCornerShape(LingoTokens.radius.lg))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(status, style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.85f))
+            Text(lesson.title, style = MaterialTheme.typography.headlineSmall, color = ink)
+            Text(lesson.goal, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.9f))
+            LingoAction(
+                text = action,
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                containerColor = if (ink == Color.White) Color.White else actionColor,
+                contentColor = if (ink == Color.White) actionColor else LingoTokens.colors.onAction
+            )
+        }
+    }
+}
+
+/** Shortcuts to the immersion sections, shown after the first unit. */
+@Composable
+internal fun TrailImmersionStations(
+    openSection: (ImmersionSection) -> Unit
+) {
+    Column(Modifier.padding(top = 22.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LingoSectionHeader(title = "Outras paradas", subtitle = "Histórias, diálogos e escuta para variar o treino.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(ImmersionSection.STORIES, ImmersionSection.DIALOGUES, ImmersionSection.LISTENING).forEachIndexed { i, section ->
+                val tint = unitColor(i + 1)
+                LingoTile(
+                    onClick = { openSection(section) },
+                    modifier = Modifier.weight(1f),
+                    contentDescription = section.label
                 ) {
                     Column(
-                        Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 13.dp, vertical = 7.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Box(
+                            Modifier.size(40.dp).background(tint.copy(alpha = 0.14f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(section.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp)) }
                         Text(
-                            if (state == TrailState.ACTIVE) "Retomar · em andamento" else "Começar lição",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
+                            section.label,
+                            style = MaterialTheme.typography.labelLarge,
                             textAlign = TextAlign.Center
                         )
-                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
-                }
-            }
-        } else if (kind != TrailKind.LESSON) {
-            Box(Modifier.fillMaxWidth()) {
-                Surface(
-                    modifier = Modifier.align(captionAlignment).padding(bottom = 4.dp),
-                    color = scheme.surface,
-                    shape = CircleShape
-                ) {
-                    Text(title, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ActivityGlyph(kind: TrailKind, ink: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        scale(size.width / 32f, size.height / 32f, pivot = Offset.Zero) {
-            when (kind) {
-                TrailKind.STORY -> {
-                    glyphPath(ink) {
-                        moveTo(16f, 8f); cubicTo(12f, 5f, 7f, 5f, 3f, 7f); lineTo(3f, 24f)
-                        cubicTo(8f, 22f, 12f, 23f, 16f, 26f)
-                        cubicTo(20f, 23f, 24f, 22f, 29f, 24f); lineTo(29f, 7f)
-                        cubicTo(25f, 5f, 20f, 5f, 16f, 8f); lineTo(16f, 25f)
-                    }
-                }
-                TrailKind.DIALOGUE -> speech(ink)
-                TrailKind.LISTENING -> {
-                    glyphPath(ink) { moveTo(5f, 18f); lineTo(5f, 15f); cubicTo(5f, 2f, 27f, 2f, 27f, 15f); lineTo(27f, 18f) }
-                    drawRoundRect(ink, Offset(3f, 15f), Size(7f, 11f), CornerRadius(2f))
-                    drawRoundRect(ink, Offset(22f, 15f), Size(7f, 11f), CornerRadius(2f))
-                }
-                TrailKind.SPEAKING -> {
-                    drawRoundRect(ink, Offset(12f, 3f), Size(8f, 16f), CornerRadius(4f))
-                    glyphPath(ink) {
-                        moveTo(7f, 15f); cubicTo(7f, 27f, 25f, 27f, 25f, 15f)
-                        moveTo(16f, 24f); lineTo(16f, 29f); moveTo(11f, 29f); lineTo(21f, 29f)
-                    }
-                }
-                TrailKind.LESSON, TrailKind.REVIEW -> Unit
-            }
-        }
-    }
-}
-
-@Composable
-private fun SceneTile(scene: TrailScene, ink: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        scale(size.width / 32f, size.height / 32f, pivot = Offset.Zero) {
-            drawCircle(ink.copy(alpha = 0.10f), 14f, Offset(16f, 16f))
-            val strokeInk = ink.copy(alpha = 0.87f)
-            when (scene) {
-                TrailScene.WELCOME, TrailScene.SPEECH -> speech(strokeInk)
-                TrailScene.FAMILY -> {
-                    drawCircle(strokeInk, 3f, Offset(12f, 11f), style = Stroke(1.8f))
-                    drawCircle(strokeInk, 2.5f, Offset(21f, 13f), style = Stroke(1.8f))
-                    glyphPath(strokeInk) {
-                        moveTo(5f, 24f); cubicTo(5f, 16f, 19f, 16f, 19f, 24f)
-                        moveTo(20f, 18f); quadraticTo(27f, 18f, 27f, 24f)
-                    }
-                }
-                TrailScene.HOME -> glyphPath(strokeInk) {
-                    moveTo(5f, 16f); lineTo(16f, 6f); lineTo(27f, 16f)
-                    moveTo(8f, 14f); lineTo(8f, 25f); lineTo(24f, 25f); lineTo(24f, 14f)
-                    moveTo(13f, 25f); lineTo(13f, 19f); lineTo(19f, 19f); lineTo(19f, 25f)
-                }
-                TrailScene.FOOD -> {
-                    drawCircle(strokeInk, 8f, Offset(16f, 16f), style = Stroke(2f))
-                    drawCircle(strokeInk, 5f, Offset(16f, 16f), style = Stroke(1.4f))
-                    drawLine(strokeInk, Offset(5f, 10f), Offset(5f, 23f), 1.6f, StrokeCap.Round)
-                    drawLine(strokeInk, Offset(27f, 10f), Offset(27f, 23f), 1.6f, StrokeCap.Round)
-                }
-                TrailScene.MARKET, TrailScene.WORK -> glyphPath(strokeInk) {
-                    moveTo(7f, 13f); lineTo(25f, 13f); lineTo(24f, 25f); lineTo(8f, 25f); close()
-                    moveTo(12f, 13f); lineTo(12f, 10f); quadraticTo(16f, 4f, 20f, 10f); lineTo(20f, 13f)
-                    moveTo(12f, 19f); lineTo(20f, 19f)
-                }
-                TrailScene.TRAVEL -> glyphPath(strokeInk) {
-                    moveTo(5f, 17f); lineTo(13f, 16f); lineTo(18f, 7f); lineTo(22f, 7f); lineTo(20f, 15f)
-                    lineTo(27f, 14f); quadraticTo(29f, 17f, 26f, 18f); lineTo(19f, 20f)
-                    lineTo(21f, 25f); lineTo(17f, 25f); lineTo(14f, 21f); lineTo(8f, 22f); close()
-                }
-            }
-        }
-    }
-}
-
-private fun DrawScope.speech(ink: Color) {
-    glyphPath(ink) {
-        moveTo(10f, 7f); lineTo(22f, 7f); quadraticTo(27f, 7f, 27f, 12f); lineTo(27f, 18f)
-        quadraticTo(27f, 23f, 22f, 23f); lineTo(13f, 23f); lineTo(7f, 27f); lineTo(8f, 22f)
-        quadraticTo(5f, 21f, 5f, 18f); lineTo(5f, 12f); quadraticTo(5f, 7f, 10f, 7f); close()
-    }
-    listOf(11f, 16f, 21f).forEach { drawCircle(ink, 1f, Offset(it, 15f)) }
-}
-
-private fun DrawScope.glyphPath(ink: Color, points: Path.() -> Unit) {
-    drawPath(Path().apply(points), ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }

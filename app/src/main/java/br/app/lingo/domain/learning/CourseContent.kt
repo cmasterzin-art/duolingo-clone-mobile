@@ -12,18 +12,29 @@ fun normalizedAnswer(value: String): String = Normalizer.normalize(value, Normal
     .lowercase(Locale.ROOT)
     .replace('’', '\'')
     .replace('‘', '\'')
+    .replace('´', '\'')
+    .replace('`', '\'')
     .replace(punctuationRegex, " ")
     .replace(whitespaceRegex, " ")
     .trim()
 
 fun matchesAnswer(input: String, accepted: List<String>): Boolean {
     val result = normalizedAnswer(input)
-    return result.isNotBlank() && accepted.any { normalizedAnswer(it) == result }
+    return result.isNotBlank() && accepted.any {
+        val expected = normalizedAnswer(it)
+        result == expected || PedagogicalGrader.equivalent("en", expected, result) ||
+            PedagogicalGrader.equivalent("es", expected, result)
+    }
 }
 
 enum class Kind {
     CHOICE, TYPE, ORDER, GAP, PAIR, LISTEN, DICTATION,
     READING, DIALOGUE_GAP, ERROR_FIX, TRANSFORM, CONTEXT_DICTATION, GUIDED_WRITING, MINIMAL_PAIR, SIMULATION
+}
+
+internal val Kind.allowsDiagnosis: Boolean get() = when (this) {
+    Kind.CHOICE, Kind.LISTEN, Kind.READING, Kind.MINIMAL_PAIR, Kind.PAIR -> false
+    else -> true
 }
 
 data class Phrase(
@@ -70,17 +81,7 @@ data class Exercise(
             middle.trim().takeIf { it.isNotBlank() && ' ' !in it }
         }.distinct()
     }
-    fun accepts(answer: String): Boolean = when (kind) {
-        Kind.CHOICE, Kind.LISTEN, Kind.READING ->
-            matchesAnswer(answer, listOf(phrase.portuguese) + phrase.alternativesPt)
-        Kind.GAP, Kind.DIALOGUE_GAP ->
-            if (phrase.gap.isNotBlank()) matchesAnswer(answer, listOf(phrase.gap) + gapAlternatives())
-            else matchesAnswer(answer, listOf(phrase.target) + phrase.alternativesTarget)
-        Kind.PAIR -> false // The board checks the identities of every paired phrase.
-        Kind.TYPE, Kind.ORDER, Kind.DICTATION, Kind.ERROR_FIX, Kind.TRANSFORM,
-        Kind.CONTEXT_DICTATION, Kind.GUIDED_WRITING, Kind.MINIMAL_PAIR, Kind.SIMULATION ->
-            matchesAnswer(answer, listOf(phrase.target) + phrase.alternativesTarget)
-    }
+    fun accepts(answer: String): Boolean = PedagogicalGrader.grade(this, answer).accepted
     fun solution(): String = when (kind) {
         Kind.GAP, Kind.DIALOGUE_GAP -> phrase.gap.ifBlank { phrase.target }
         Kind.CHOICE, Kind.LISTEN, Kind.READING -> phrase.portuguese
@@ -234,8 +235,15 @@ private fun learningPhase(lesson: Lesson): Int {
 }
 
 val learningLessons: List<Lesson> by lazy {
+    // These two false cognates need a cloze instead of the default positional task.
+    val lessons = originalLessons + expandedLessons.map { lesson ->
+        if (lesson.id != "es-26" && lesson.id != "es-27") lesson
+        else lesson.copy(exercises = lesson.exercises.map {
+            if (it.id == "es-26-ex-10" || it.id == "es-27-ex-4") it.copy(kind = Kind.GAP) else it
+        })
+    }
     courseNames.keys.flatMap { course ->
-        (originalLessons + expandedLessons).filter { it.courseId == course }.sortedBy(::learningPhase)
+        lessons.filter { it.courseId == course }.sortedBy(::learningPhase)
     }
 }
 val exercisesById: Map<String, Exercise> by lazy { learningLessons.flatMap { it.exercises }.associateBy { it.id } }

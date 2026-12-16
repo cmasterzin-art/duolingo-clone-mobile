@@ -187,7 +187,7 @@ class PedagogicalGraderTest {
             "esta" to "está", "tu" to "tú", "el" to "él", "si" to "sí",
             "como" to "cómo", "que" to "qué", "quien" to "quién", "donde" to "dónde",
             "cuando" to "cuándo", "mas" to "más", "mi" to "mí", "se" to "sé",
-            "te" to "té", "de" to "dé", "solo" to "sólo"
+            "te" to "té", "de" to "dé"
         )
         for ((wrong, expected) in pairs) {
             val result = PedagogicalGrader.gradeText("es", expected, emptyList(), wrong)
@@ -195,6 +195,8 @@ class PedagogicalGraderTest {
             assertNotEquals(GradeVerdict.MINOR_TYPO, result.verdict)
             assertEquals(ErrorCategory.ACCENTUATION, result.errorCategory)
         }
+        // RAE 2010 abolished the mandatory diacritic on "sólo"
+        assertTrue(PedagogicalGrader.gradeText("es", "sólo", emptyList(), "solo").accepted)
 
         val sheGo = PedagogicalGrader.gradeText("en", "She goes", emptyList(), "She go")
         assertFalse(sheGo.accepted)

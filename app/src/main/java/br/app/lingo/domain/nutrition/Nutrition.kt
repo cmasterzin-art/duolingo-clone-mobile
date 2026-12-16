@@ -287,7 +287,6 @@ object Nutrition {
 
     /** For a named measure or volume, the caller must supply a food-specific equivalence. */
     fun convert(quantity: Double, unit: String, gramsPerUnit: Double? = null): Double {
-        require(quantity.isFinite() && quantity >= 0)
         val name = unit.trim().lowercase(Locale.ROOT)
         require(name.isNotEmpty())
         val factor = when (name) {
@@ -296,7 +295,13 @@ object Nutrition {
             "mg" -> 0.001
             else -> requireNotNull(gramsPerUnit) { "Informe os gramas de uma medida deste alimento." }
         }
+        return measureGrams(quantity, factor)
+    }
+
+    internal fun measureGrams(quantity: Double, factor: Double): Double {
+        require(quantity.isFinite() && quantity >= 0)
         require(factor.isFinite() && factor > 0)
-        return (quantity * factor).also { require(it.isFinite()) }
+        return BigDecimal.valueOf(quantity).multiply(BigDecimal.valueOf(factor)).toDouble()
+            .also { require(it.isFinite()) }
     }
 }

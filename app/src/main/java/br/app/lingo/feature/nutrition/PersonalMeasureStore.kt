@@ -19,10 +19,7 @@ data class PersonalMeasure(
         require(gramsPerUnit.isFinite() && gramsPerUnit > 0.0)
     }
 
-    fun gramsFor(quantity: Double): Double {
-        require(quantity.isFinite() && quantity >= 0.0)
-        return (quantity * gramsPerUnit).also { require(it.isFinite()) }
-    }
+    fun gramsFor(quantity: Double): Double = Nutrition.measureGrams(quantity, gramsPerUnit)
 }
 
 /**

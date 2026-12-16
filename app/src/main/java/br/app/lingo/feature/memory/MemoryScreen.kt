@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -32,7 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import br.app.lingo.core.dbQuery
 import br.app.lingo.domain.learning.courseNames
 import br.app.lingo.domain.learning.grammarNotes
 import br.app.lingo.domain.learning.lessonsById
@@ -46,10 +53,13 @@ import br.app.lingo.core.PuppyPose
 import br.app.lingo.feature.languages.LearningIntro
 import br.app.lingo.feature.languages.LearningStore
 import br.app.lingo.feature.languages.SpeechControls
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private enum class VocabularyFilter(val label: String) {
     ALL("Tudo"), DUE("Pendentes"), WEAK("Com erros"), FAVORITES("Favoritos"), PERSONAL("Pessoal")
@@ -59,16 +69,21 @@ private fun conceptLabel(conceptId: String): String =
     grammarNotes.firstOrNull { it.id == conceptId }?.title ?: conceptId
 
 @Composable
-fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
+fun MemoryScreen(db: SQLiteDatabase, courseId: String? = null, onBack: () -> Unit) {
     val store = remember(db) { MemoryStore(db) }
-    var course by rememberSaveable { mutableStateOf(LearningStore(db).selectedCourse()) }
+    val initialCourse = dbQuery(store, courseId) { courseId ?: LearningStore(db).selectedCourse() } ?: return
+    var course by rememberSaveable { mutableStateOf(initialCourse) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(VocabularyFilter.ALL) }
     var selectedUnit by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedConcept by rememberSaveable { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
-    val cards = remember(course, revision) { store.cards(course) }
-    val weakConcepts = remember(course, revision) { store.weakConceptIds(course) }
+    val language = course
+    val data = dbQuery(store, language, revision = revision) {
+        store.cards(language) to store.weakConceptIds(language)
+    } ?: return
+    var cards by remember(data) { mutableStateOf(data.first) }
+    val weakConcepts = data.second
     val units = remember(cards) { store.availableUnits(cards) }
     val concepts = remember(cards, selectedUnit, weakConcepts) {
         val scoped = if (selectedUnit == null) cards else cards.filter { it.entry.unit == selectedUnit }
@@ -77,22 +92,16 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
         val others = allConcepts.filter { it !in weakConcepts }
         (weakFirst + others).take(16)
     }
-    var clockTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000L)
-            clockTick++
-        }
-    }
-    val pending = remember(cards, clockTick) { store.dueCount(cards) }
     var editor by remember { mutableStateOf<VocabularyEntry?>(null) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var queue by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var queue by rememberSaveable { mutableStateOf<List<String>>(arrayListOf()) }
     var position by rememberSaveable { mutableIntStateOf(0) }
 
+    var rating by remember { mutableStateOf(false) }
     val current = cards.find { it.entry.id == selected }
     val inReview = queue.isNotEmpty()
     fun close() {
+        if (rating) return
         when {
             editor != null -> editor = null
             inReview -> { queue = arrayListOf(); position = 0 }
@@ -126,14 +135,25 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                 }
             } else {
                 FlashcardView(
+                    db = db,
                     card = active,
                     position = cardPosition + 1,
                     size = queue.size,
                     onBack = ::close,
-                    onRate = { grade, observed -> store.rate(active.entry, grade, expectedReviews = observed) },
+                    onRate = { grade, observed ->
+                        rating = true
+                        try {
+                            val updated = withContext(Dispatchers.IO) {
+                                store.rate(active.entry, grade, expectedReviews = observed)
+                            }
+                            cards = cards.map { if (it.entry.id == active.entry.id) it.copy(state = updated) else it }
+                            updated
+                        } finally {
+                            rating = false
+                        }
+                    },
                     onNext = {
                         if (position == cardPosition) {
-                            revision++
                             position = cardPosition + 1
                         }
                     }
@@ -141,7 +161,8 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
             }
         }
         current != null -> VocabularyDetail(
-            card = current, history = remember(current, revision) { store.history(current.entry) },
+            card = current,
+            history = dbQuery(store, current.entry.id, current.state.reviews) { store.history(current.entry) }.orEmpty(),
             onBack = ::close,
             onReview = { start(listOf(current)) },
             onFavorite = { store.setFavorite(current.entry, !current.favorite); revision++ },
@@ -149,12 +170,30 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
             onDuplicate = { editor = current.entry.copy(id = store.newPersonal(course).id, lessonId = null) }
         )
         else -> {
-            val scheduled = remember(cards, clockTick) { store.queue(cards, includeUpcoming = false) }
-            val searchable = remember(cards, scheduled, query, filter, selectedUnit, selectedConcept, weakConcepts) {
+            var clockTick by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(30_000L)
+                    clockTick++
+                }
+            }
+            // Filtering the complete queue preserves the store's priority and tie-breaks.
+            val snapshot = cards
+            val queueKey = remember(snapshot) { Any() }
+            val ordered = dbQuery(store, language, queueKey, revision = clockTick) {
+                store.queue(snapshot, includeUpcoming = true)
+            }.orEmpty()
+            val scheduled = remember(ordered, clockTick) {
+                val now = Instant.now()
+                ordered.filter { card -> card.state.due?.let { it <= now } != false }
+            }
+            val scheduledIds = remember(scheduled) { scheduled.mapTo(HashSet()) { it.entry.id } }
+            val upcoming = remember(ordered, scheduledIds) {
+                ordered.filter { it.state.due != null && it.entry.id !in scheduledIds }.take(12)
+            }
+            val pending = remember(scheduled) { scheduled.count { it.state.due != null } }
+            val searchable = remember(cards, scheduledIds, query, filter, selectedUnit, selectedConcept, weakConcepts) {
                 val text = memorySearchText(query.trim())
-                val dueIds = if (filter == VocabularyFilter.DUE) {
-                    scheduled.filter { it.state.due != null }.mapTo(mutableSetOf()) { it.entry.id }
-                } else emptySet()
                 cards.filter { card ->
                     val entry = card.entry
                     val matchesText = text.isEmpty() || listOf(entry.term, entry.translation, entry.example, entry.grammar, entry.unit, entry.conceptId)
@@ -163,15 +202,15 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                     val matchesConcept = selectedConcept == null || entry.conceptId == selectedConcept
                     matchesText && matchesUnit && matchesConcept && when (filter) {
                         VocabularyFilter.ALL -> true
-                        VocabularyFilter.DUE -> card.entry.id in dueIds
+                        VocabularyFilter.DUE -> card.state.due != null && entry.id in scheduledIds
                         VocabularyFilter.WEAK -> entry.conceptId.isNotBlank() && entry.conceptId in weakConcepts
                         VocabularyFilter.FAVORITES -> card.favorite
                         VocabularyFilter.PERSONAL -> entry.isPersonal
                     }
                 }
             }
-            val weakCards = remember(cards, weakConcepts) {
-                cards.filter { it.entry.conceptId.isNotBlank() && it.entry.conceptId in weakConcepts }
+            val weakCards = remember(ordered, weakConcepts) {
+                ordered.filter { it.entry.conceptId.isNotBlank() && it.entry.conceptId in weakConcepts }
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -185,8 +224,10 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                         selectedUnit = null
                         selectedConcept = null
                     }
-                    val newCards = cards.count { it.state.stage == MemoryStage.NEW }
-                    val learning = cards.count { it.state.stage == MemoryStage.LEARNING || it.state.stage == MemoryStage.RELEARNING }
+                    val newCards = remember(cards) { cards.count { it.state.stage == MemoryStage.NEW } }
+                    val learning = remember(cards) {
+                        cards.count { it.state.stage == MemoryStage.LEARNING || it.state.stage == MemoryStage.RELEARNING }
+                    }
                     LearningIntro(
                         "Revisão adaptativa",
                         "$pending pendentes · $newCards novas · $learning em aprendizado",
@@ -194,27 +235,29 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                     )
                     LingoAction(
                         "Revisar pendentes e novas",
-                        onClick = { start(store.queue(cards, includeUpcoming = false).take(12)) },
+                        onClick = { start(scheduled.take(12)) },
                         enabled = scheduled.isNotEmpty(),
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     if (weakCards.isNotEmpty()) {
-                        OutlinedButton(onClick = { start(store.queue(weakCards, includeUpcoming = true).take(12)) }) {
+                        OutlinedButton(onClick = { start(weakCards.take(12)) }) {
                             Text("Revisar conceitos com erros (${weakCards.size})")
                         }
                     }
                     if (selectedUnit != null || selectedConcept != null) {
                         OutlinedButton(
-                            onClick = { start(store.queue(searchable, includeUpcoming = true).take(12)) },
-                            enabled = searchable.isNotEmpty()
+                            onClick = {
+                                val ids = searchable.mapTo(HashSet()) { it.entry.id }
+                                start(ordered.filter { it.entry.id in ids }.take(12))
+                            },
+                            enabled = ordered.isNotEmpty() && searchable.isNotEmpty()
                         ) {
                             Text("Revisar filtro atual (${searchable.size.coerceAtMost(12)})")
                         }
                     }
                     OutlinedButton(
-                        onClick = { start(store.queue(cards, includeUpcoming = true)
-                            .filter { it.state.due != null && it !in scheduled }.take(12)) },
-                        enabled = cards.any { it.state.due != null && it !in scheduled }
+                        onClick = { start(upcoming) },
+                        enabled = upcoming.isNotEmpty()
                     ) {
                         Text("Antecipar revisão")
                     }
@@ -224,8 +267,17 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                 item {
                     HorizontalDivider()
                     Text("Dicionário", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Buscar expressão") },
-                        singleLine = true)
+                    OutlinedTextField(
+                        query, { query = it }, Modifier.fillMaxWidth(),
+                        label = { Text("Buscar expressão") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        trailingIcon = {
+                            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Default.Clear, contentDescription = "Limpar busca")
+                            }
+                        }
+                    )
                     ChipRows(VocabularyFilter.entries, filter, { it.label }) { filter = it }
                     if (units.isNotEmpty()) {
                         Text("Unidade", style = MaterialTheme.typography.labelLarge)
@@ -237,7 +289,7 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                                     label = { Text("Todas") }
                                 )
                             }
-                            items(units) { unit ->
+                            items(units, key = { it }) { unit ->
                                 FilterChip(
                                     selected = selectedUnit == unit,
                                     onClick = { selectedUnit = if (selectedUnit == unit) null else unit },
@@ -256,7 +308,7 @@ fun MemoryScreen(db: SQLiteDatabase, onBack: () -> Unit) {
                                     label = { Text("Todos") }
                                 )
                             }
-                            items(concepts) { concept ->
+                            items(concepts, key = { it }) { concept ->
                                 val tag = if (concept in weakConcepts) " · erro" else ""
                                 FilterChip(
                                     selected = selectedConcept == concept,
@@ -306,6 +358,14 @@ private fun VocabularyDetail(
     onDuplicate: () -> Unit
 ) {
     val entry = card.entry
+    val evaluations = remember(history) {
+        val duplicates = mutableMapOf<ReviewHistory, Int>()
+        history.map { row ->
+            val occurrence = duplicates.getOrDefault(row, 0)
+            duplicates[row] = occurrence + 1
+            "${row.at}-${row.source}-${row.grade}-$occurrence" to row
+        }
+    }
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { MemoryHeader("Ficha de vocabulário", onBack) }
         item {
@@ -339,7 +399,7 @@ private fun VocabularyDetail(
                 style = MaterialTheme.typography.bodySmall)
             if (history.isEmpty()) Text("Este cartão ainda não recebeu avaliações.")
         }
-        items(history) { evaluation ->
+        items(evaluations, key = { it.first }) { (_, evaluation) ->
             Text("${evaluation.grade.label} · ${memoryTime(evaluation.at)} · " +
                 if (evaluation.source == ReviewSource.EXERCISE) "Exercício" else "Flashcard")
         }

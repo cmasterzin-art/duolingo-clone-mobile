@@ -3,6 +3,9 @@ package br.app.lingo.validation
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -23,10 +26,9 @@ class Accessibility12Test {
 
     @Test
     fun offlineNavigationAcrossPrimaryTabsImmersionSpeakingAndNutritionWorks() {
-        rule.waitUntil(timeoutMillis = 10_000) {
-            rule.onAllNodesWithText("Meu dia").fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithText("Meu dia").assertIsDisplayed()
+        val greeting = hasText("Bom dia!") or hasText("Boa tarde!") or hasText("Boa noite!")
+        rule.waitUntil(timeoutMillis = 10_000) { rule.onAllNodes(greeting).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(greeting).assertIsDisplayed()
         assertTrue(rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().isNotEmpty())
 
         // Navigate to Idiomas tab and open Imersão & Prática oral
@@ -34,17 +36,17 @@ class Accessibility12Test {
         rule.waitUntil(timeoutMillis = 5_000) {
             rule.onAllNodesWithText("Imersão").fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onAllNodesWithText("Imersão").onFirst().assertIsDisplayed().performClick()
+        rule.onAllNodesWithText("Imersão").onFirst().performScrollTo().assertIsDisplayed().performClick()
         rule.waitUntil(timeoutMillis = 5_000) {
             rule.onAllNodesWithText("Imersão e prática").fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithText("Imersão e prática").assertIsDisplayed()
-        rule.onNodeWithText("Voltar à trilha").performClick()
+        rule.onNodeWithText("Voltar").performClick()
 
         rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("Prática oral").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithContentDescription("Prática oral").fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onAllNodesWithText("Prática oral").onFirst().assertIsDisplayed().performClick()
+        rule.onAllNodesWithContentDescription("Prática oral").onFirst().performScrollTo().assertIsDisplayed().performClick()
         rule.waitUntil(timeoutMillis = 5_000) {
             rule.onAllNodesWithText("Laboratório de Fala", substring = true).fetchSemanticsNodes().isNotEmpty()
         }

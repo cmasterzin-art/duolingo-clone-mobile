@@ -17,12 +17,18 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -38,7 +44,11 @@ import br.app.lingo.core.LingoPuppy
 import br.app.lingo.core.LingoTokens
 import br.app.lingo.core.LingoTone
 import br.app.lingo.core.PuppyPose
+import br.app.lingo.core.dbQuery
 import br.app.lingo.domain.learning.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ImmersionSection(val label: String, val icon: ImageVector) {
     STORIES("Histórias", Icons.AutoMirrored.Filled.List),
@@ -56,24 +66,87 @@ private enum class ContextualReviewKind(val label: String) {
     MINIMAL_PAIR("Pares mínimos")
 }
 
+private data class ResumeItem(val module: String, val id: String, val title: String, val updated: Long)
+
 @Composable
 fun ImmersionScreen(
     db: SQLiteDatabase,
     onBack: () -> Unit,
     openSpeakingLab: ((String) -> Unit)? = null,
+    openModule: ((String, String) -> Unit)? = null,
+    resumeItem: ((String, String) -> Unit)? = null,
     onStartConceptReview: ((String, String) -> Unit)? = null,
     initialSection: ImmersionSection = ImmersionSection.STORIES
 ) {
     val store = remember(db) { LearningStore(db) }
-    var course by rememberSaveable { mutableStateOf(store.selectedCourse()) }
+    val immersionStore = remember(db) { ImmersionDataStore(db) }
+    val scope = rememberCoroutineScope()
+    val initialCourse = dbQuery(store) { store.selectedCourse() } ?: return
+    var course by rememberSaveable { mutableStateOf(initialCourse) }
     var section by rememberSaveable(initialSection) { mutableStateOf(initialSection) }
     var selectedKind by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var visit by rememberSaveable(selectedId) { mutableStateOf("immersion:" + java.util.UUID.randomUUID()) }
+    LaunchedEffect(visit) {
+        withContext(Dispatchers.IO) {
+            db.execSQL("DELETE FROM lexical_view WHERE activity LIKE 'immersion:%' AND activity NOT LIKE ?", arrayOf("$visit%"))
+        }
+    }
     var runningDiagnostic by rememberSaveable { mutableStateOf(false) }
+    var diagnosticAttempt by rememberSaveable { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
 
-    val progress = remember(course, revision) { store.immersionProgress(course) }
-    val savedDiagnostic = remember(course, revision) { store.getDiagnostic(course) }
+    val language = course
+    val overview = dbQuery(store, language, revision = revision, dispatcher = immersionIo) {
+        Triple(
+            store.immersionProgress(language),
+            store.getDiagnostic(language),
+            immersionStore.readerProgressByCourse(language)
+        )
+    }
+    if (overview == null) return
+    val progress = overview.first
+    val savedDiagnostic = overview.second
+    val readerProgressById = remember(overview.third) {
+        overview.third.orEmpty().associateBy { it.storyId }
+    }
+    val resume = dbQuery(immersionStore, language, revision = revision, dispatcher = immersionIo) {
+        val radio = immersionStore.radioProgressByCourse(language).firstOrNull { it.inProgress }
+        val writing = immersionStore.writingDraftsByCourse(language).firstOrNull {
+            !it.completed && it.draftText.isNotBlank()
+        }
+        val reading = immersionStore.readerProgressByCourse(language).firstOrNull {
+            !it.completed && it.positionIndex > 0
+        }
+        listOfNotNull(
+            radio?.let { entry -> br.app.lingo.domain.radio.RadioCatalog.byId(entry.episodeId)?.let {
+                ResumeItem("radio", it.id, it.title, entry.lastPlayedMs)
+            } },
+            writing?.let { entry -> br.app.lingo.domain.writing.WritingCatalog.byId(entry.activityId)?.let {
+                ResumeItem("writing", it.id, it.titlePt, entry.updatedMs)
+            } },
+            reading?.let { entry -> stories.firstOrNull { it.id == entry.storyId }?.let {
+                ResumeItem("story", it.id, it.title, entry.updatedMs)
+            } }
+        ).maxByOrNull { it.updated }
+    }
+    var onlyFavoriteStories by rememberSaveable { mutableStateOf(false) }
+
+    var readerError by remember { mutableStateOf(false) }
+    fun saveReaderState(storyItem: Story, position: Int? = null, toggleFavorite: Boolean = false, score: Int? = null) {
+        scope.saveImmersion(
+            write = { immersionStore.updateReader(storyItem, position, toggleFavorite, score) },
+            onFailure = { readerError = true },
+            onSaved = { readerError = false; revision++ }
+        )
+    }
+
+    fun record(id: String, courseId: String, kind: String, points: Int) {
+        scope.launch {
+            withContext(Dispatchers.IO) { store.recordImmersion(id, courseId, kind, points) }
+            revision++
+        }
+    }
 
     fun closeDetail() {
         when {
@@ -93,7 +166,28 @@ fun ImmersionScreen(
     val speaking = if (selectedKind == "speaking") speakingActivities.firstOrNull { it.id == selectedId } else null
     val grammar = if (selectedKind == "grammar") grammarNotes.firstOrNull { it.id == selectedId } else null
 
+    // The navigation callback starts the session immediately, so check before invoking it.
+    var pendingConcept by rememberSaveable(selectedId) { mutableStateOf(false) }
+    var checkingSession by remember(selectedId) { mutableStateOf(false) }
+    if (pendingConcept && grammar != null && onStartConceptReview != null) {
+        ConfirmSessionReplacement(
+            onDismiss = { pendingConcept = false },
+            onConfirm = {
+                pendingConcept = false
+                onStartConceptReview(grammar.courseId, grammar.id)
+            }
+        )
+    }
+
+    val libraryState = rememberLazyListState()
+    val detailState = rememberLazyListState()
+    val inDetail = selectedId != null || runningDiagnostic
+    LaunchedEffect(selectedId, runningDiagnostic) {
+        if (inDetail) detailState.scrollToItem(0)
+    }
+    val showResume = resume != null && resumeItem != null
     LazyColumn(
+        state = if (inDetail) detailState else libraryState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -102,7 +196,7 @@ fun ImmersionScreen(
             TextButton(onClick = ::closeDetail, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (selectedId == null && !runningDiagnostic) "Voltar à trilha" else "Voltar à imersão")
+                Text("Voltar")
             }
         }
         item {
@@ -123,34 +217,32 @@ fun ImmersionScreen(
         }
 
         when {
-            runningDiagnostic -> item {
+            runningDiagnostic -> item(key = "diagnostic-$course-$diagnosticAttempt") {
                 DiagnosticQuizRunner(
                     course = course,
                     onComplete = { assessment ->
-                        store.saveDiagnostic(assessment)
-                        revision++
                         runningDiagnostic = false
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.saveDiagnostic(assessment) }
+                            revision++
+                        }
                     }
                 )
             }
             story != null -> {
                 item(key = story.id) {
-                    var translated by rememberSaveable(story.id) { mutableStateOf(false) }
-                    SpeechControls(story.courseId, story.target)
-                    Spacer(Modifier.height(8.dp))
-                    LingoCard {
-                        Text(story.target, style = MaterialTheme.typography.bodyLarge)
-                        TextButton(onClick = { translated = !translated }) {
-                            Text(if (translated) "Ocultar tradução" else "Ver tradução")
-                        }
-                        if (translated) Text(story.translation, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    if (readerError) Text("Não foi possível guardar seu progresso.", color = MaterialTheme.colorScheme.error)
+                    ReaderCard(
+                        db = db, story = story, visit = visit, saved = readerProgressById[story.id],
+                        onBookmark = { saveReaderState(story, position = it) },
+                        onFavorite = { saveReaderState(story, toggleFavorite = true) }
+                    )
                 }
                 item { Text("Vocabulário", style = MaterialTheme.typography.titleLarge) }
-                items(story.vocabulary) { phrase ->
+                items(story.vocabulary, key = { "${story.id}:${it.target}:${it.portuguese}" }) { phrase ->
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(phrase.target, style = MaterialTheme.typography.titleMedium)
+                            WordText(db, WordContext(story.courseId, visit, story.title), phrase.target, MaterialTheme.typography.titleMedium)
                             Text(phrase.portuguese, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -162,8 +254,7 @@ fun ImmersionScreen(
                         questions = story.questions,
                         withAudio = false,
                         onCompleted = { points ->
-                            store.recordImmersion(story.id, story.courseId, "story", points)
-                            revision++
+                            saveReaderState(story, score = points)
                         }
                     )
                 }
@@ -174,9 +265,12 @@ fun ImmersionScreen(
                     courseId = dialogue.courseId,
                     questions = dialogue.steps,
                     withAudio = true,
+                    onRepeat = { visit = "immersion:" + java.util.UUID.randomUUID() },
+                    dialogueLine = { step, scene ->
+                        WordText(db, WordContext(dialogue.courseId, "$visit:$step", dialogue.title), scene, revealExamples = false)
+                    },
                     onCompleted = { points ->
-                        store.recordImmersion(dialogue.id, dialogue.courseId, "dialogue", points)
-                        revision++
+                        record(dialogue.id, dialogue.courseId, "dialogue", points)
                     }
                 )
             }
@@ -198,7 +292,7 @@ fun ImmersionScreen(
                             Text(if (showTranslation) "Ocultar tradução" else "Ver tradução")
                         }
                     }
-                    if (showTranscript) Text(listening.transcript, style = MaterialTheme.typography.bodyLarge)
+                    if (showTranscript) WordText(db, WordContext(listening.courseId, visit, listening.unit), listening.transcript)
                     if (showTranslation) Text(listening.translation, style = MaterialTheme.typography.bodyMedium)
                 }
                 item {
@@ -208,8 +302,7 @@ fun ImmersionScreen(
                         questions = listening.questions,
                         withAudio = false,
                         onCompleted = { points ->
-                            store.recordImmersion(listening.id, listening.courseId, "listening", points)
-                            revision++
+                            record(listening.id, listening.courseId, "listening", points)
                         }
                     )
                 }
@@ -219,7 +312,7 @@ fun ImmersionScreen(
                     Text(speaking.unit, style = MaterialTheme.typography.labelLarge)
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(speaking.target, style = MaterialTheme.typography.titleLarge)
+                            WordText(db, WordContext(speaking.courseId, visit, speaking.unit), speaking.target, MaterialTheme.typography.titleLarge)
                             Text(speaking.portuguese, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -229,8 +322,7 @@ fun ImmersionScreen(
                         Text("Contraste: ${speaking.contrastHint}", style = MaterialTheme.typography.bodySmall)
                     }
                     Button(onClick = {
-                        store.recordImmersion(speaking.id, speaking.courseId, "speaking", 1)
-                        revision++
+                        record(speaking.id, speaking.courseId, "speaking", 1)
                         selectedId = null
                         selectedKind = null
                     }) {
@@ -241,10 +333,10 @@ fun ImmersionScreen(
             grammar != null -> {
                 item { Text(grammar.unit, style = MaterialTheme.typography.labelLarge) }
                 item { Text(grammar.body, style = MaterialTheme.typography.bodyLarge) }
-                items(grammar.examples) { phrase ->
+                items(grammar.examples, key = { "${grammar.id}:${it.target}:${it.portuguese}" }) { phrase ->
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(phrase.target, style = MaterialTheme.typography.titleMedium)
+                            WordText(db, WordContext(grammar.courseId, visit, grammar.unit), phrase.target, MaterialTheme.typography.titleMedium)
                             Text(phrase.portuguese)
                             SpeechControls(grammar.courseId, phrase.target)
                         }
@@ -256,13 +348,22 @@ fun ImmersionScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
-                            store.recordImmersion(grammar.id, grammar.courseId, "grammar", 1)
-                            revision++
+                            record(grammar.id, grammar.courseId, "grammar", 1)
                         }) {
                             Text(if (grammar.id in progress) "Revisado (${progress[grammar.id]?.completedCount ?: 1}×)" else "Marcar como revisado")
                         }
                         if (onStartConceptReview != null) {
-                            OutlinedButton(onClick = { onStartConceptReview(grammar.courseId, grammar.id) }) {
+                            OutlinedButton(enabled = !checkingSession, onClick = {
+                                if (checkingSession) return@OutlinedButton
+                                checkingSession = true
+                                scope.launch {
+                                    val session = withContext(Dispatchers.IO) { store.session(grammar.courseId) }
+                                    checkingSession = false
+                                    if (selectedId != grammar.id) return@launch
+                                    if (session != null && !session.finished) pendingConcept = true
+                                    else onStartConceptReview(grammar.courseId, grammar.id)
+                                }
+                            }) {
                                 Text("Praticar conceito")
                             }
                         }
@@ -281,27 +382,98 @@ fun ImmersionScreen(
                         }
                     }
                 }
+                if (resume != null && resumeItem != null) item(key = "continue-immersion") {
+                    OutlinedButton(onClick = {
+                        if (resume.module == "story") {
+                            selectedKind = "story"
+                            selectedId = resume.id
+                        } else resumeItem(resume.module, resume.id)
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Retomar · ${resume.title}")
+                    }
+                }
+                item(key = "hub-2-0-destinations") {
+                    ImmersionHubDestinations(
+                        onListen = { openModule?.invoke("radio", course) ?: run { section = ImmersionSection.LISTENING } },
+                        onRead = {
+                            section = ImmersionSection.STORIES
+                            // Back button, title, language, optional resume button and destination grid.
+                            scope.launch { libraryState.animateScrollToItem(if (showResume) 5 else 4) }
+                        },
+                        onWrite = { openModule?.invoke("writing", course) ?: run { section = ImmersionSection.REVIEWS } },
+                        onConverse = { openModule?.invoke("adventures", course) ?: run { section = ImmersionSection.DIALOGUES } },
+                        onSpeak = {
+                            openModule?.invoke("speaking", course) ?: run { section = ImmersionSection.SPEAKING }
+                        },
+                        onReview = { openModule?.invoke("memory", course) ?: run { section = ImmersionSection.REVIEWS } }
+                    )
+                }
                 item {
-                    val sections = rememberLazyListState(initialFirstVisibleItemIndex = initialSection.ordinal)
-                    LazyRow(state = sections, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(ImmersionSection.entries) { item ->
-                            FilterChip(
-                                selected = section == item,
-                                onClick = { section = item },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                leadingIcon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                label = { Text(item.label) }
+                    var showMoreSections by rememberSaveable { mutableStateOf(section != ImmersionSection.STORIES) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (section == ImmersionSection.STORIES) "Lingo Reader · Histórias" else section.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() }
                             )
+                            TextButton(onClick = { showMoreSections = !showMoreSections }) {
+                                Text(if (showMoreSections) "Ocultar seções" else "Mais práticas")
+                            }
+                        }
+                        if (showMoreSections) {
+                            val sections = rememberLazyListState(initialFirstVisibleItemIndex = initialSection.ordinal)
+                            LazyRow(state = sections, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(ImmersionSection.entries, key = { it.name }) { item ->
+                                    FilterChip(
+                                        selected = section == item,
+                                        onClick = { section = item },
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                        leadingIcon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                        label = { Text(item.label) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
                 when (section) {
                     ImmersionSection.STORIES -> {
-                        val list = stories.filter { it.courseId == course }
+                        item(key = "reader-filter") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !onlyFavoriteStories,
+                                    onClick = { onlyFavoriteStories = false },
+                                    label = { Text("Todas as histórias") }
+                                )
+                                FilterChip(
+                                    selected = onlyFavoriteStories,
+                                    onClick = { onlyFavoriteStories = true },
+                                    label = { Text("Favoritas") }
+                                )
+                            }
+                        }
+                        val list = stories.filter {
+                            it.courseId == course && (!onlyFavoriteStories || readerProgressById[it.id]?.favorite == true)
+                        }
+                        if (list.isEmpty() && onlyFavoriteStories) item {
+                            LingoFeedbackBanner("Abra uma história e toque no coração para encontrá-la aqui.")
+                        }
                         items(list, key = { it.id }) { item ->
+                            val rProg = readerProgressById[item.id]
+                            val resumeSuffix = when {
+                                rProg?.completed == true -> " · Concluída"
+                                rProg != null && rProg.positionIndex > 0 -> " · Retomar frase ${rProg.positionIndex + 1}"
+                                else -> ""
+                            }
                             ImmersionListCard(
-                                title = item.title,
-                                subtitle = "${item.questions.size} perguntas · ${item.vocabulary.size} expressões",
+                                title = if (rProg?.favorite == true) "♥ ${item.title}" else item.title,
+                                subtitle = "${item.questions.size} perguntas · ${item.vocabulary.size} expressões$resumeSuffix",
                                 progress = progress[item.id],
                                 icon = section.icon,
                                 onClick = { selectedKind = "story"; selectedId = item.id }
@@ -368,7 +540,10 @@ fun ImmersionScreen(
                             DiagnosticCard(
                                 course = course,
                                 saved = savedDiagnostic,
-                                onStart = { runningDiagnostic = true }
+                                onStart = {
+                                    diagnosticAttempt++
+                                    runningDiagnostic = true
+                                }
                             )
                         }
                         item {
@@ -469,13 +644,21 @@ private fun DiagnosticQuizRunner(
     onComplete: (DiagnosticAssessment) -> Unit
 ) {
     val questions = remember(course) { DiagnosticQuiz.questions(course) }
-    var index by rememberSaveable(course) { mutableIntStateOf(0) }
-    var selected by rememberSaveable(course) { mutableIntStateOf(-1) }
-    var checked by rememberSaveable(course) { mutableStateOf(false) }
-    val answers = remember(course) { mutableStateListOf<Int>() }
-    var assessment by remember(course) { mutableStateOf<DiagnosticAssessment?>(null) }
-
-    val result = assessment
+    val answers = rememberSaveable(course, saver = listSaver<SnapshotStateList<Int>, Int>(
+        save = { it.toList() },
+        restore = { saved ->
+            val invalid = saved.indices.firstOrNull { i ->
+                i !in questions.indices || saved[i] !in questions[i].options.indices
+            }
+            saved.take(invalid ?: saved.size).toMutableStateList()
+        }
+    )) { mutableStateListOf<Int>() }
+    val index = answers.size
+    var selected by rememberSaveable(course, index) { mutableIntStateOf(-1) }
+    var checked by rememberSaveable(course, index) { mutableStateOf(false) }
+    val result = remember(course, index) {
+        if (index == questions.size) DiagnosticQuiz.evaluate(course, answers.toList()) else null
+    }
     if (result != null) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Resultado: ${result.score} de ${result.total} (${result.cefrLabel})",
@@ -487,7 +670,7 @@ private fun DiagnosticQuizRunner(
         return
     }
 
-    val question = questions[index]
+    val question = questions.getOrNull(index) ?: return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LinearProgressIndicator(progress = { (index + 1).toFloat() / questions.size }, modifier = Modifier.fillMaxWidth())
         Text("Questão ${index + 1} de ${questions.size} · ${question.cefrLevel}", style = MaterialTheme.typography.labelLarge)
@@ -518,13 +701,8 @@ private fun DiagnosticQuizRunner(
                 }
             }
             Button(onClick = {
-                answers.add(selected)
-                if (index + 1 < questions.size) {
-                    index++
-                    selected = -1
-                    checked = false
-                } else {
-                    assessment = DiagnosticQuiz.evaluate(course, answers.toList())
+                if (checked && answers.size == index && selected in question.options.indices) {
+                    answers.add(selected)
                 }
             }) {
                 Text(if (index + 1 == questions.size) "Ver resultado" else "Próxima questão")
@@ -545,7 +723,7 @@ private fun ContextualReviewsBoard(course: String) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Prática contextualizada", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ContextualReviewKind.entries) { kind ->
+            items(ContextualReviewKind.entries, key = { it.name }) { kind ->
                 FilterChip(
                     selected = reviewKind == kind,
                     onClick = { reviewKind = kind; itemIndex = 0 },
@@ -720,6 +898,8 @@ private fun ScenarioRunner(
     courseId: String,
     questions: List<ScenarioQuestion>,
     withAudio: Boolean,
+    onRepeat: () -> Unit = {},
+    dialogueLine: (@Composable (Int, String) -> Unit)? = null,
     onCompleted: (Int) -> Unit
 ) {
     var index by rememberSaveable(id) { mutableIntStateOf(0) }
@@ -738,13 +918,17 @@ private fun ScenarioRunner(
                 }
             }
             LearningIntro("Atividade concluída", "$points de ${questions.size} respostas corretas", PuppyPose.CELEBRATE)
-            OutlinedButton(onClick = { index = 0; answer = -1; checked = false; points = 0; recorded = false }) {
+            OutlinedButton(onClick = { onRepeat(); index = 0; answer = -1; checked = false; points = 0; recorded = false }) {
                 Text("Repetir")
             }
         } else {
             if (question.scene.isNotBlank()) {
                 LingoCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer) {
-                    Text(question.scene, style = MaterialTheme.typography.bodyLarge)
+                    if (dialogueLine == null) Text(question.scene, style = MaterialTheme.typography.bodyLarge)
+                    else {
+                        if (": " in question.scene) Text(question.scene.substringBefore(": "), style = MaterialTheme.typography.labelLarge)
+                        dialogueLine(index, question.scene.substringAfter(": "))
+                    }
                 }
                 if (withAudio) {
                     val spokenLine = question.scene.substringAfter(": ").trim()
@@ -776,6 +960,89 @@ private fun ScenarioRunner(
                     if (index + 1 == questions.size) "Concluir" else "Continuar",
                     onClick = { index++; answer = -1; checked = false }
                 )
+            }
+        }
+    }
+}
+
+private data class HubDestination(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val accentColor: androidx.compose.ui.graphics.Color,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun ImmersionHubDestinations(
+    onListen: () -> Unit,
+    onRead: () -> Unit,
+    onWrite: () -> Unit,
+    onConverse: () -> Unit,
+    onSpeak: () -> Unit,
+    onReview: () -> Unit
+) {
+    val tokens = LingoTokens.colors
+    val destinations = listOf(
+        HubDestination("Ouvir", "Lingo Radio", Icons.Filled.PlayArrow, tokens.sky, onListen),
+        HubDestination("Ler", "Lingo Reader", Icons.AutoMirrored.Filled.List, tokens.grass, onRead),
+        HubDestination("Escrever", "Writing Lab", Icons.Filled.Create, tokens.warning, onWrite),
+        HubDestination("Conversar", "Aventuras", Icons.Filled.Email, tokens.coral, onConverse),
+        HubDestination("Falar", "Fala e Shadowing", Icons.Filled.Call, tokens.info, onSpeak),
+        HubDestination("Revisar", "Vocabulário", Icons.Filled.Refresh, MaterialTheme.colorScheme.primary, onReview)
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Central de Imersão",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
+        destinations.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pair.forEach { dest ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, LingoTokens.colors.tileBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 76.dp)
+                            .clickable(role = Role.Button, onClick = dest.onClick)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = dest.accentColor.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        dest.icon,
+                                        contentDescription = null,
+                                        tint = dest.accentColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(dest.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    dest.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

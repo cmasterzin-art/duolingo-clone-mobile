@@ -37,7 +37,9 @@ internal object NutritionCsvExport {
     fun suggestedFilename(first: LocalDate, last: LocalDate): String =
         if (first == last) "lingo-nutricao-$first.csv" else "lingo-nutricao-${first}_a_$last.csv"
 
-    fun buildCsv(days: List<HistoryDay>): String = buildString {
+    fun buildCsv(days: List<HistoryDay>): String = buildString { writeCsv(days, this) }
+
+    fun writeCsv(days: List<HistoryDay>, out: Appendable) = with(out) {
         appendLine((coreHeaders + extendedHeaders.map { it.second } + "observacoes_cobertura").joinToString(",") { escapeCsv(it) })
         days.forEach { day ->
             day.meals.forEach { row ->
@@ -63,7 +65,7 @@ internal object NutritionCsvExport {
         }
     }
 
-    private fun StringBuilder.appendMealRow(
+    private fun Appendable.appendMealRow(
         date: LocalDate,
         category: String,
         status: String,

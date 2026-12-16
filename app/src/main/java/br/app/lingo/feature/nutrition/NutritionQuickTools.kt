@@ -3,7 +3,9 @@ package br.app.lingo.feature.nutrition
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -13,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.app.lingo.core.LingoBadge
@@ -20,6 +23,7 @@ import br.app.lingo.core.LingoCard
 import br.app.lingo.core.LingoEmptyState
 import br.app.lingo.core.LingoTokens
 import br.app.lingo.core.LingoTone
+import br.app.lingo.core.LingoTopBar
 import br.app.lingo.domain.nutrition.Food
 import br.app.lingo.domain.nutrition.HouseholdMeasures
 import br.app.lingo.domain.nutrition.Ingredient
@@ -92,16 +96,9 @@ internal fun QuickAddFoodDialog(
         onDismissRequest = onDismiss,
         title = { Text("Adicionar em ${categoryNames[slot]}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text("Buscar alimento (nome, código, sinônimo)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (selectedFood == null) {
+                    NutritionSearchField(query, { query = it }, "Buscar alimento (nome, código, sinônimo)")
                     if (query.isBlank() && (favorites.isNotEmpty() || recent.isNotEmpty())) {
                         if (favorites.isNotEmpty()) {
                             Text("Porções favoritas", style = MaterialTheme.typography.labelLarge)
@@ -188,7 +185,7 @@ internal fun QuickAddFoodDialog(
                             HorizontalDivider()
                         }
                         if (matches.isEmpty()) {
-                            item { Text("Nenhum alimento encontrado.", style = MaterialTheme.typography.bodySmall) }
+                            item { LingoEmptyState("Nenhum alimento encontrado.", "Tente outro termo ou código.") }
                         }
                     }
                 } else {
@@ -241,7 +238,7 @@ internal fun QuickAddFoodDialog(
                             )
                         },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -260,14 +257,13 @@ internal fun QuickAddFoodDialog(
                         enabled = finalGrams != null,
                         onClick = {
                             finalGrams?.let { g ->
-                                val saved = quickPortions.recordUse(
+                                quickPortions.recordUse(
                                     food = chosen,
                                     grams = g,
                                     label = selectedMeasure?.let { "${gramsInput.trim()} ${it.unitLabel}" }
                                         ?: QuickPortionStore.defaultLabel(g),
                                     favorite = true
                                 )
-                                quickPortions.setFavorite(saved.id, true)
                                 portionRevision++
                             }
                         },
@@ -327,75 +323,77 @@ internal fun PersonalMeasuresScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(LingoTokens.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            PageHeader("Medidas pessoais", onBack)
-            Text(
-                text = "Calibre utensílios reais da sua cozinha por alimento. Esta lista começa vazia por padrão e não altera as medidas oficiais IBGE.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.size(8.dp))
-            Button(
-                onClick = { adding = true },
-                modifier = Modifier.defaultMinSize(minHeight = LingoTokens.minTouchTarget)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Nova medida pessoal")
-            }
-        }
-
-        if (measures.isEmpty()) {
+    Column(Modifier.fillMaxSize()) {
+        LingoTopBar("Medidas pessoais", onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(LingoTokens.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
-                LingoEmptyState(
-                    title = "Nenhuma medida pessoal salva",
-                    message = "Quando pesar um utensílio seu (como sua concha ou xícara para um alimento específico), cadastre aqui para reutilizar nas porções."
+                Text(
+                    text = "Calibre utensílios reais da sua cozinha por alimento. Esta lista começa vazia por padrão e não altera as medidas oficiais IBGE.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.size(8.dp))
+                Button(
+                    onClick = { adding = true },
+                    modifier = Modifier.defaultMinSize(minHeight = LingoTokens.minTouchTarget)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Nova medida pessoal")
+                }
             }
-        } else {
-            items(measures, key = { it.id }) { m ->
-                LingoCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = foodsById[m.foodId]?.name ?: m.foodId,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "${m.label} (${m.unit}) · ${grams(m.gramsPerUnit)} g",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            if (m.note.isNotBlank()) {
+
+            if (measures.isEmpty()) {
+                item {
+                    LingoEmptyState(
+                        title = "Nenhuma medida pessoal salva",
+                        message = "Quando pesar um utensílio seu (como sua concha ou xícara para um alimento específico), cadastre aqui para reutilizar nas porções."
+                    )
+                }
+            } else {
+                items(measures, key = { it.id }) { m ->
+                    LingoCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = m.note,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = foodsById[m.foodId]?.name ?: m.foodId,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = "${m.label} (${m.unit}) · ${grams(m.gramsPerUnit)} g",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (m.note.isNotBlank()) {
+                                    Text(
+                                        text = m.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    measureStore.delete(m.id)
+                                    revision++
+                                    onChanged()
+                                },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Excluir medida ${m.label}",
+                                    tint = MaterialTheme.colorScheme.error
                                 )
                             }
-                        }
-                        IconButton(
-                            onClick = {
-                                measureStore.delete(m.id)
-                                revision++
-                                onChanged()
-                            },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Excluir medida ${m.label}",
-                                tint = MaterialTheme.colorScheme.error
-                            )
                         }
                     }
                 }
@@ -423,16 +421,13 @@ private fun NewPersonalMeasureDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nova medida pessoal") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (chosenFood == null) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = { Text("Escolher alimento") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    NutritionSearchField(query, { query = it }, "Escolher alimento")
                     LazyColumn(modifier = Modifier.heightIn(max = 220.dp)) {
+                        if (filtered.isEmpty()) item {
+                            LingoEmptyState("Nenhum alimento encontrado.", "Tente outro termo ou código.")
+                        }
                         items(filtered.take(30), key = { it.id }) { food ->
                             TextButton(
                                 onClick = { chosenFood = food },
@@ -452,35 +447,10 @@ private fun NewPersonalMeasureDialog(
                         Text(chosenFood!!.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         TextButton(onClick = { chosenFood = null }) { Text("Trocar") }
                     }
-                    OutlinedTextField(
-                        value = label,
-                        onValueChange = { label = it.take(80) },
-                        label = { Text("Nome (ex.: Minha concha)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = unit,
-                        onValueChange = { unit = it.take(40) },
-                        label = { Text("Unidade (ex.: concha)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = gramsText,
-                        onValueChange = { gramsText = it.take(12) },
-                        label = { Text("Gramas por 1 unidade") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { note = it.take(120) },
-                        label = { Text("Observação opcional") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    LocalFoodField(label, { label = it.take(80) }, "Nome (ex.: Minha concha)")
+                    LocalFoodField(unit, { unit = it.take(40) }, "Unidade (ex.: concha)")
+                    WeightInput(gramsText, { gramsText = it.take(12) }, "Gramas por 1 unidade", imeAction = ImeAction.Next)
+                    LocalFoodField(note, { note = it.take(120) }, "Observação opcional", ImeAction.Done)
                 }
             }
         },

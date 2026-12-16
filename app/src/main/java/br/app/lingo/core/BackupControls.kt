@@ -7,6 +7,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,7 +35,7 @@ fun BackupControls(db: SQLiteDatabase, today: LocalDate, onRestore: () -> Unit) 
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var confirmExport by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<LocalBackup.Document?>(null) }
+    var pending by remember { mutableStateOf<LocalBackup.Preview?>(null) }
 
     fun run(success: String, failure: String, after: () -> Unit = {}, action: () -> Unit) {
         busy = true
@@ -64,7 +71,7 @@ fun BackupControls(db: SQLiteDatabase, today: LocalDate, onRestore: () -> Unit) 
             try {
                 pending = withContext(Dispatchers.IO) {
                     checkNotNull(resolver.openInputStream(uri)).use { input ->
-                        LocalBackup.read(input).also(LocalBackup::validate)
+                        LocalBackup.preview(db, LocalBackup.read(input))
                     }
                 }
             } catch (error: CancellationException) {
@@ -87,7 +94,7 @@ fun BackupControls(db: SQLiteDatabase, today: LocalDate, onRestore: () -> Unit) 
     if (confirmExport) AlertDialog(
         onDismissRequest = { confirmExport = false },
         title = { Text("Exportar dados pessoais?") },
-        text = { Text("O arquivo contém seu histórico alimentar, estudos e preferências, sem criptografia. Escolha um local no aparelho que você controla.") },
+        text = { Text("O arquivo inclui estudos, rascunhos e versões anteriores, histórico alimentar e preferências. Ele não tem criptografia. Guarde-o em um local privado.") },
         confirmButton = { TextButton(onClick = {
             confirmExport = false
             save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -104,14 +111,45 @@ fun BackupControls(db: SQLiteDatabase, today: LocalDate, onRestore: () -> Unit) 
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text("Substituir os dados atuais?") },
-            text = { Text("O backup foi validado. Ao restaurar, o histórico, os estudos e as preferências deste aparelho serão substituídos pelos dados do arquivo.") },
+            text = { BackupComparison(backup) },
             confirmButton = { TextButton(onClick = {
                 pending = null
                 run("Backup restaurado.", "A restauração falhou. Os dados atuais foram preservados.", onRestore) {
-                    LocalBackup.restore(db, backup)
+                    LocalBackup.restore(db, backup.document)
                 }
             }) { Text("Confirmar restauração") } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancelar") } }
         )
+    }
+}
+
+@Composable
+internal fun BackupComparison(preview: LocalBackup.Preview) {
+    val device = preview.device
+    val file = preview.file
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("O backup foi validado. Confira o que vai mudar antes de restaurar.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Registros", Modifier.weight(1.5f), style = MaterialTheme.typography.labelLarge)
+            Text("Aparelho", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            Text("Arquivo", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+        }
+        HorizontalDivider()
+        listOf(
+            Triple("Lições feitas", device.lessons, file.lessons),
+            Triple("Refeições", device.meals, file.meals),
+            Triple("Episódios", device.episodes, file.episodes),
+            Triple("Textos", device.drafts, file.drafts),
+            Triple("Versões", device.revisions, file.revisions)
+        ).forEach { (label, current, incoming) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, Modifier.weight(1.5f))
+                Text(current.toString(), Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(incoming.toString(), Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+        }
+        HorizontalDivider()
+        Text("A restauração substitui todos os dados locais, inclusive as preferências. Registros ausentes do arquivo serão perdidos.",
+            color = MaterialTheme.colorScheme.error)
     }
 }

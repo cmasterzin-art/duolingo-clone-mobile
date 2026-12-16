@@ -177,6 +177,7 @@ internal fun NutritionAction(
     onClick = onClick,
     modifier = modifier,
     enabled = enabled,
+    uppercase = false,
     containerColor = LingoTokens.colors.success,
     contentColor = LingoTokens.colors.onSuccess
 )

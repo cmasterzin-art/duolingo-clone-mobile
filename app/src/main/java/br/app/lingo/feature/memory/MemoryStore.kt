@@ -3,6 +3,7 @@ package br.app.lingo.feature.memory
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import br.app.lingo.domain.learning.GradeVerdict
 import br.app.lingo.domain.memory.MemorySchedule
 import br.app.lingo.domain.memory.MemoryStage
 import br.app.lingo.domain.memory.MemoryState
@@ -70,8 +71,21 @@ enum class ReviewSource { FLASHCARD, EXERCISE }
 data class ReviewHistory(val grade: ReviewGrade, val source: ReviewSource, val at: Instant)
 
 fun recordMemoryExercise(db: SQLiteDatabase, exerciseId: String, correct: Boolean, reviewedAtMs: Long) {
-    val entry = MemoryVocabulary.forExercise(exerciseId) ?: return
-    val grade = if (correct) ReviewGrade.GOOD else ReviewGrade.AGAIN
+    recordMemoryExercise(db, exerciseId, correct, reviewedAtMs, null, emptyList())
+}
+
+internal fun exerciseGrade(correct: Boolean, verdict: GradeVerdict?) = when {
+    !correct -> ReviewGrade.AGAIN
+    verdict == GradeVerdict.MINOR_TYPO -> ReviewGrade.HARD
+    else -> ReviewGrade.GOOD
+}
+
+internal fun recordMemoryExercise(
+    db: SQLiteDatabase, exerciseId: String, correct: Boolean, reviewedAtMs: Long,
+    verdict: GradeVerdict?, completed: List<String>
+) {
+    val entry = MemoryVocabulary.firstInSession(exerciseId, completed) ?: return
+    val grade = exerciseGrade(correct, verdict)
     MemoryStore(db).rate(entry, grade, ReviewSource.EXERCISE, Instant.ofEpochMilli(reviewedAtMs))
 }
 
@@ -206,8 +220,9 @@ class MemoryStore(private val db: SQLiteDatabase, private val clock: Clock = Clo
             .associate { it.id to it.unit }
         val vocabByUnit = MemoryVocabulary.units(course).associateWith { MemoryVocabulary.byUnit(course, it) }
         return db.rawQuery(
-            """SELECT exercise, concept_id FROM learn_error_log
-               WHERE course=?
+            """SELECT exercise, concept_id FROM learn_error_log e
+               WHERE course=? AND NOT EXISTS (SELECT 1 FROM learn_attempt a
+                   WHERE a.course=e.course AND a.exercise=e.exercise AND a.correct=1 AND a.stamp>=e.stamp)
                ORDER BY stamp DESC LIMIT 30""",
             arrayOf(course)
         ).use { cursor ->

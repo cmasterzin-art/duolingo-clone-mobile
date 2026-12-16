@@ -29,6 +29,19 @@ import br.app.lingo.domain.learning.lessonsById
 import br.app.lingo.domain.nutrition.Nutrition
 import br.app.lingo.feature.languages.CourseStats
 import br.app.lingo.feature.languages.LearningStore
+import br.app.lingo.feature.languages.CourseBadge
+import br.app.lingo.feature.languages.DailyProgress
+import br.app.lingo.feature.languages.DailySnapshot
+import br.app.lingo.feature.languages.LingoStatusBar
+import br.app.lingo.feature.languages.PracticeTile
+import br.app.lingo.feature.languages.StreakCard
+import br.app.lingo.feature.engagement.MissionsCard
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.graphics.Color
 import br.app.lingo.feature.memory.MemoryStore
 import br.app.lingo.feature.nutrition.MealDiary
 import br.app.lingo.feature.nutrition.categoryNames
@@ -43,8 +56,10 @@ import java.util.Locale
 private val brazil = Locale.forLanguageTag("pt-BR")
 private val homeDateFormat = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", brazil)
 
-private data class HomeCourse(val name: String, val stats: CourseStats, val lessons: Int)
+private data class HomeCourse(val id: String, val name: String, val stats: CourseStats, val lessons: Int)
 private data class HomeStudy(
+    val courseId: String,
+    val courseXp: Int,
     val course: String,
     val title: String,
     val resume: Boolean,
@@ -52,7 +67,7 @@ private data class HomeStudy(
     val courses: List<HomeCourse>
 )
 private data class HomeMenu(val next: String, val consumed: Int, val plannedKcal: String, val consumedKcal: String)
-private data class HomeSnapshot(val study: HomeStudy, val menu: HomeMenu)
+private data class HomeSnapshot(val study: HomeStudy, val menu: HomeMenu, val daily: DailySnapshot)
 
 private fun readHome(db: SQLiteDatabase, date: LocalDate): HomeSnapshot {
     val store = LearningStore(db)
@@ -62,6 +77,8 @@ private fun readHome(db: SQLiteDatabase, date: LocalDate): HomeSnapshot {
     val finished = store.completionCounts(course)
     val next = lessons.firstOrNull { it.id !in finished }
     val title = session?.lessonId?.let(lessonsById::get)?.title ?: when (session?.mode) {
+        "adaptive" -> "Estudo personalizado"
+        "difficulties" -> "Minhas dificuldades"
         "review" -> "Revisão de erros"
         "practice" -> "Prática livre"
         "concept" -> "Revisão por conceito"
@@ -69,14 +86,17 @@ private fun readHome(db: SQLiteDatabase, date: LocalDate): HomeSnapshot {
         else -> next?.title ?: "Revisitar ${lessons.first().title}"
     }
     val memory = MemoryStore(db)
+    val courseStats = courseNames.map { (id, name) ->
+        HomeCourse(id, name, store.stats(id, date), learningLessons.count { it.courseId == id })
+    }
     val study = HomeStudy(
+        course,
+        courseStats.first { it.id == course }.stats.xp,
         courseNames.getValue(course),
         title,
         session != null,
         memory.dueCount(memory.cards(course)),
-        courseNames.map { (id, name) ->
-            HomeCourse(name, store.stats(id, date), learningLessons.count { it.courseId == id })
-        }
+        courseStats
     )
     val rows = MealDiary(db).day(date)
     val main = rows.filter { it.category in mainCategories }
@@ -92,7 +112,7 @@ private fun readHome(db: SQLiteDatabase, date: LocalDate): HomeSnapshot {
     val consumed = if (rows.any { it.consumed != null }) {
         "${Nutrition.format(consumedTotals(rows)[0], 0)} kcal"
     } else "—"
-    return HomeSnapshot(study, HomeMenu(nextMeal, main.count { it.consumed != null }, planned, consumed))
+    return HomeSnapshot(study, HomeMenu(nextMeal, main.count { it.consumed != null }, planned, consumed), DailyProgress(db).snapshot(date))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -108,39 +128,54 @@ fun HomeScreen(
     openSpeaking: () -> Unit
 ) {
     var snapshot by remember(db, date) { mutableStateOf<HomeSnapshot?>(null) }
-    LaunchedEffect(db, date) {
+    var revision by remember { mutableStateOf(0) }
+    val soundsOn = remember(db) { DailyProgress(db).soundsEnabled() }
+    LaunchedEffect(db, date, revision) {
         snapshot = withContext(Dispatchers.IO) { readHome(db, date) }
     }
+    val hour = remember { java.time.LocalTime.now().hour }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Image(painterResource(R.drawable.ic_lingo), null, Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)))
-            Text("Lingo Mobile", style = MaterialTheme.typography.titleLarge)
+        snapshot?.let { data ->
+            LingoStatusBar(courseId = data.study.courseId, daily = data.daily, courseXp = data.study.courseXp)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 remember(date) { date.format(homeDateFormat).replaceFirstChar { it.titlecase(brazil) } },
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text("Meu dia", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            Text(
+                when (hour) {
+                    in 5..11 -> "Bom dia!"
+                    in 12..17 -> "Boa tarde!"
+                    else -> "Boa noite!"
+                },
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineLarge
+            )
         }
 
         snapshot?.let { data ->
             StudyHero(data.study, study)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                OutlinedButton(openTrail, Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Trilha") }
-                OutlinedButton(openImmersion, Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Imersão") }
-                OutlinedButton(openSpeaking, Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Prática oral") }
-                OutlinedButton(openMemory, Modifier.defaultMinSize(minHeight = 48.dp)) {
-                    Text(if (data.study.due == 0) "Vocabulário" else "Revisar cartões (${data.study.due})")
-                }
+            DailyGoalCard(data.daily)
+            MissionsCard(db, date, soundsOn, onChanged = { revision++ })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PracticeTile("Trilha", Icons.Default.Star, LingoTokens.colors.grass, modifier = Modifier.weight(1f), onClick = openTrail)
+                PracticeTile("Imersão", Icons.AutoMirrored.Filled.List, LingoTokens.colors.unitColors[1], modifier = Modifier.weight(1f), onClick = openImmersion)
+                PracticeTile("Fala", Icons.Default.Call, LingoTokens.colors.sky, description = "Prática oral", modifier = Modifier.weight(1f), onClick = openSpeaking)
+                PracticeTile(
+                    if (data.study.due == 0) "Cartões" else "Cartões (${data.study.due})",
+                    Icons.Default.Refresh,
+                    LingoTokens.colors.flame,
+                    description = if (data.study.due == 0) "Vocabulário" else "Revisar ${data.study.due} cartões",
+                    modifier = Modifier.weight(1f),
+                    onClick = openMemory
+                )
             }
+            StreakCard(data.daily)
             CourseOverview(data.study.courses)
             MenuOverview(data.menu, meals)
         }
@@ -151,40 +186,34 @@ fun HomeScreen(
 private fun StudyHero(study: HomeStudy, start: () -> Unit) {
     val colors = LingoTokens.colors
     val fontScale = LocalDensity.current.fontScale
-    Surface(shape = RoundedCornerShape(28.dp), color = colors.heroBg, contentColor = colors.heroOnBg) {
-        Box {
+    val shape = RoundedCornerShape(24.dp)
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.matchParentSize().padding(top = 5.dp).background(lipOf(colors.heroBg), shape))
+        Box(Modifier.fillMaxWidth().padding(bottom = 5.dp).background(colors.heroBg, shape)) {
             Canvas(Modifier.matchParentSize()) {
-                val center = Offset(size.width * .94f, size.height * .23f)
-                repeat(4) { ring ->
-                    drawCircle(
-                        color = colors.heroMuted.copy(alpha = .13f),
-                        radius = (30 + ring * 17).dp.toPx(),
-                        center = center,
-                        style = Stroke(1.dp.toPx())
-                    )
-                }
-                drawCircle(colors.heroAccent.copy(alpha = .65f), 3.dp.toPx(), Offset(size.width * .73f, size.height * .15f))
+                // Soft sun behind the puppy.
+                drawCircle(Color.White.copy(alpha = .10f), radius = 92.dp.toPx(), center = Offset(size.width * .86f, size.height * .26f))
+                drawCircle(Color.White.copy(alpha = .08f), radius = 60.dp.toPx(), center = Offset(size.width * .86f, size.height * .26f))
             }
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            if (study.resume) "EM ANDAMENTO · ${study.course}" else "PRÓXIMA LIÇÃO · ${study.course}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.heroMuted,
-                            fontWeight = FontWeight.Bold
+                            if (study.resume) "Continue de onde parou" else "Próxima lição de ${study.course.lowercase()}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.heroMuted
                         )
-                        Text(study.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                        Text(study.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = colors.heroOnBg)
                     }
                     if (fontScale < 1.8f) {
                         LingoPuppy(
                             if (study.resume) PuppyPose.STUDY else PuppyPose.WAVE,
-                            Modifier.size(if (fontScale >= 1.3f) 51.dp else 100.dp)
+                            Modifier.size(if (fontScale >= 1.3f) 56.dp else 104.dp)
                         )
                     }
                 }
                 LingoAction(
-                    if (study.resume) "Continuar estudo" else "Começar lição",
+                    if (study.resume) "Continuar" else "Começar",
                     start,
                     Modifier.fillMaxWidth(),
                     icon = Icons.Default.PlayArrow,
@@ -197,29 +226,58 @@ private fun StudyHero(study: HomeStudy, start: () -> Unit) {
 }
 
 @Composable
+private fun DailyGoalCard(daily: DailySnapshot) {
+    val tokens = LingoTokens.colors
+    LingoCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            LingoGoalRing(
+                daily.goalProgress,
+                Modifier.size(64.dp),
+                color = if (daily.goalReached) tokens.grass else tokens.gold,
+                stroke = 8.dp
+            ) {
+                BoltIcon(Modifier.size(26.dp), color = if (daily.goalReached) tokens.grass else tokens.gold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Meta do dia", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    if (daily.goalReached) "Meta batida: ${daily.xpToday} XP hoje"
+                    else "${daily.xpToday} de ${daily.goal} XP. Faltam ${daily.goal - daily.xpToday}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (daily.goalReached) tokens.success else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LingoProgress(daily.goalProgress, Modifier.fillMaxWidth().padding(top = 6.dp), color = if (daily.goalReached) tokens.grass else tokens.gold)
+            }
+        }
+    }
+}
+
+@Composable
 private fun CourseOverview(courses: List<HomeCourse>) {
-    LingoCard(contentPadding = PaddingValues(14.dp)) {
-        LingoSectionHeader("Meu progresso")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            courses.forEach { course ->
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(course.name, style = MaterialTheme.typography.titleSmall)
-                        LingoProgress(course.stats.completedLessons.toFloat() / course.lessons, Modifier.fillMaxWidth())
-                        Text("${course.stats.completedLessons}/${course.lessons} lições", style = MaterialTheme.typography.bodySmall)
-                        Text("${course.stats.xp} XP · Nível ${course.stats.level}", style = MaterialTheme.typography.bodySmall)
-                        if (course.stats.streak > 0) {
-                            val streak = course.stats.streak
-                            Text(
-                                if (streak == 1) "1 dia seguido" else "$streak dias seguidos",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+    LingoCard(contentPadding = PaddingValues(16.dp)) {
+        LingoSectionHeader("Meus cursos")
+        courses.forEach { course ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CourseBadge(course.id, size = 40)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(course.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            "Nível ${course.stats.level}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = LingoTokens.colors.goldInk
+                        )
                     }
+                    LingoProgress(course.stats.completedLessons.toFloat() / course.lessons, Modifier.fillMaxWidth(), height = 10.dp)
+                    Text(
+                        "${course.stats.completedLessons} de ${course.lessons} lições, ${course.stats.xp} XP",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -229,17 +287,26 @@ private fun CourseOverview(courses: List<HomeCourse>) {
 @Composable
 private fun MenuOverview(menu: HomeMenu, open: () -> Unit) {
     val colors = LingoTokens.colors
-    LingoCard(contentPadding = PaddingValues(15.dp), containerColor = colors.successContainer) {
-        LingoSectionHeader("Cardápio do dia")
-        LingoBadge("${menu.consumed} de ${mainCategories.size} refeições registradas", tone = LingoTone.Success)
-        Text(menu.next, style = MaterialTheme.typography.bodyMedium, color = colors.onSuccessContainer)
+    LingoCard(contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(44.dp).background(colors.successContainer, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(painterResource(R.drawable.ic_plate_botanical), null, Modifier.size(28.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Cardápio do dia", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "${menu.consumed} de ${mainCategories.size} refeições registradas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        LingoProgress(menu.consumed.toFloat() / mainCategories.size, Modifier.fillMaxWidth(), height = 10.dp)
+        Text(menu.next, style = MaterialTheme.typography.bodyMedium)
         LingoMetricStrip(listOf("Planejado" to menu.plannedKcal, "Consumido" to menu.consumedKcal))
-        LingoAction(
-            "Abrir cardápio do dia",
-            open,
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = colors.success,
-            contentColor = colors.onSuccess
-        )
+        LingoAction("Abrir cardápio", open, modifier = Modifier.fillMaxWidth())
     }
 }

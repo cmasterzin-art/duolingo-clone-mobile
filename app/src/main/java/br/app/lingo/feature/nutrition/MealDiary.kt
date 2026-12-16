@@ -1,11 +1,11 @@
 package br.app.lingo.feature.nutrition
 
 import android.content.ContentValues
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import br.app.lingo.domain.nutrition.*
 import org.json.JSONObject
 import java.math.BigDecimal
-import java.math.MathContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -74,6 +74,54 @@ private fun aggregateAmounts(parts: List<Amount>): Amount {
     )
 }
 
+internal fun Meal.adjustIngredientMass(foodId: String, newGrams: Double, recordUse: (Food, Double) -> Unit): Meal {
+    require(newGrams.isFinite() && newGrams >= 0.0) { "Informe um peso válido." }
+    val index = ingredients.indexOfFirst { it.food.id == foodId }
+    require(index >= 0) { "Ingrediente não pertence a esta refeição." }
+    val old = ingredients[index]
+    val updated = ingredients.toMutableList()
+    updated[index] = old.copy(grams = newGrams)
+    require(updated.any { it.grams > 0.0 }) { "Mantenha ao menos um ingrediente com massa positiva." }
+    val delta = BigDecimal.valueOf(newGrams).subtract(BigDecimal.valueOf(old.grams))
+    val newYield = BigDecimal.valueOf(yieldGrams).add(delta).max(BigDecimal.ONE).toDouble()
+    val meal = copy(yieldGrams = newYield, ingredients = updated)
+    if (newGrams > 0.0) recordUse(old.food, newGrams)
+    return meal
+}
+
+internal fun Meal.withQuickPortion(food: Food, grams: Double): Meal {
+    // The same label ID can refer to a newer composition than the one saved in the plan.
+    val updated = ingredients.toMutableList()
+    val index = updated.indexOfFirst { it.food == food }
+    val extra = BigDecimal.valueOf(grams)
+    if (index < 0) updated += Ingredient(food, grams)
+    else {
+        val old = updated[index]
+        updated[index] = old.copy(grams = BigDecimal.valueOf(old.grams).add(extra).toDouble())
+    }
+    return copy(yieldGrams = BigDecimal.valueOf(yieldGrams).add(extra).toDouble(), ingredients = updated)
+}
+
+internal fun readExistingDay(date: LocalDate, query: (String, Array<String>) -> Cursor): List<DayMeal> {
+    val items = mutableListOf<DayMeal>()
+    query("""SELECT p.category, p.snapshot, p.customized, c.snapshot, c.recorded_at, pin.category
+        FROM meal_plan p LEFT JOIN meal_consumption c ON c.day=p.day AND c.category=p.category
+        LEFT JOIN planner_pin pin ON pin.day=p.day AND pin.category=p.category
+        WHERE p.day=? ORDER BY CASE p.category WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1
+        WHEN 'snack' THEN 2 WHEN 'dinner' THEN 3 ELSE 4 END""", arrayOf(date.toString())).use { cursor ->
+        while (cursor.moveToNext()) {
+            val snapshot = if (cursor.isNull(3)) null else JSONObject(cursor.getString(3))
+            items += DayMeal(
+                cursor.getString(0), Snapshot.readMeal(JSONObject(cursor.getString(1))),
+                cursor.getInt(2) != 0, snapshot?.let(Snapshot::readMeal), cursor.getString(4),
+                snapshot?.let(Snapshot::readTotals), pinned = !cursor.isNull(5),
+                savedExtendedTotals = snapshot?.let(Snapshot::readExtendedTotals)
+            )
+        }
+    }
+    return items
+}
+
 class MealDiary(
     private val db: SQLiteDatabase,
     private val clock: Clock? = null,
@@ -112,7 +160,7 @@ class MealDiary(
     }
 
     private fun fillMissing(date: LocalDate, preferences: PlannerPreferences): Int {
-        val existing = rows(date).toMutableList()
+        val existing = existingDay(date).toMutableList()
         val missing = mainCategories.filterNot { category -> existing.any { it.category == category } }
         return missing.count { category ->
             val possibilities = options(category).filter { allowed(it, existing, false) }
@@ -136,34 +184,17 @@ class MealDiary(
         }
     }
 
-    private fun rows(date: LocalDate): List<DayMeal> {
-        val items = mutableListOf<DayMeal>()
-        db.rawQuery("""SELECT p.category, p.snapshot, p.customized, c.snapshot, c.recorded_at, pin.category
-            FROM meal_plan p LEFT JOIN meal_consumption c ON c.day=p.day AND c.category=p.category
-            LEFT JOIN planner_pin pin ON pin.day=p.day AND pin.category=p.category
-            WHERE p.day=? ORDER BY CASE p.category WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1
-            WHEN 'snack' THEN 2 WHEN 'dinner' THEN 3 ELSE 4 END""", arrayOf(date.toString())).use { cursor ->
-            while (cursor.moveToNext()) {
-                val snapshot = if (cursor.isNull(3)) null else JSONObject(cursor.getString(3))
-                items += DayMeal(
-                    cursor.getString(0), Snapshot.readMeal(JSONObject(cursor.getString(1))),
-                    cursor.getInt(2) != 0, snapshot?.let(Snapshot::readMeal), cursor.getString(4),
-                    snapshot?.let(Snapshot::readTotals), pinned = !cursor.isNull(5),
-                    savedExtendedTotals = snapshot?.let(Snapshot::readExtendedTotals)
-                )
-            }
-        }
-        return items
-    }
+    /** Reads only persisted slots, including an empty list for a day never planned. */
+    fun existingDay(date: LocalDate): List<DayMeal> = readExistingDay(date, db::rawQuery)
 
-    fun day(date: LocalDate): List<DayMeal> = transaction { ensureDate(date); rows(date) }
+    fun day(date: LocalDate): List<DayMeal> = transaction { ensureDate(date); existingDay(date) }
 
     fun history(start: LocalDate, end: LocalDate): List<HistoryDay> = transaction {
         val count = ChronoUnit.DAYS.between(start, end) + 1
         require(count in 1..31) { "Selecione um período de até 31 dias." }
         List(count.toInt()) { offset ->
             val date = start.plusDays(offset.toLong())
-            val meals = rows(date)
+            val meals = existingDay(date)
             HistoryDay(date, meals, meals.any { it.consumed != null } && planner.completed(date))
         }
     }
@@ -181,12 +212,12 @@ class MealDiary(
     fun isDayComplete(date: LocalDate): Boolean = transaction { planner.completed(date) }
 
     fun markDayComplete(date: LocalDate, complete: Boolean) = transaction {
-        require(!complete || rows(date).any { it.consumed != null }) { "Registre pelo menos uma refeição." }
+        require(!complete || existingDay(date).any { it.consumed != null }) { "Registre pelo menos uma refeição." }
         planner.complete(date, complete)
     }
 
     fun setPinned(date: LocalDate, category: String, fixed: Boolean) = transaction {
-        require(rows(date).any { it.category == category }) { "Escolha a refeição antes de fixá-la." }
+        require(existingDay(date).any { it.category == category }) { "Escolha a refeição antes de fixá-la." }
         planner.pin(date, category, fixed)
     }
 
@@ -220,7 +251,7 @@ class MealDiary(
 
     fun choose(date: LocalDate, meal: Meal) = transaction {
         ensureDate(date)
-        val day = rows(date)
+        val day = existingDay(date)
         validate(meal, day)
         require(day.none { it.category == meal.category && it.pinned }) { "Desafixe a refeição antes de alterar o planejamento." }
         require(allowed(meal, day, false)) { "Esta bebida já faz parte do planejamento." }
@@ -229,7 +260,7 @@ class MealDiary(
 
     fun copyPlan(source: LocalDate, target: LocalDate): Int = transaction {
         require(source != target) { "Escolha uma data de destino diferente." }
-        val sourceRows = rows(source)
+        val sourceRows = existingDay(source)
         require(sourceRows.isNotEmpty()) { "A data de origem ainda não tem refeições planejadas." }
         applyMealsToDay(
             target = target,
@@ -245,7 +276,7 @@ class MealDiary(
         preserveConsumed: Boolean,
         clearUnmatchedDrink: Boolean
     ): Int {
-        val targetRows = rows(target).associateBy { it.category }
+        val targetRows = existingDay(target).associateBy { it.category }
         val proposed = targetRows.mapValues { it.value.planned }.toMutableMap()
         val replaced = sourceMeals.filter {
             val existing = targetRows[it.category]
@@ -283,7 +314,7 @@ class MealDiary(
 
     fun shuffle(date: LocalDate, category: String) = transaction {
         ensureDate(date)
-        val day = rows(date)
+        val day = existingDay(date)
         require(day.none { it.category == category && it.pinned }) { "Desafixe a refeição antes de sortear." }
         val current = day.firstOrNull { it.category == category }?.planned
         val options = options(category).filter { it.id != current?.id && allowed(it, day, false) }
@@ -297,7 +328,7 @@ class MealDiary(
 
     fun record(date: LocalDate, meal: Meal): Unit = transaction {
         ensureDate(date)
-        val day = rows(date)
+        val day = existingDay(date)
         validate(meal, day)
         val current = day.firstOrNull { it.category == meal.category }
         require(current != null) { "Escolha uma opção para a categoria antes de registrá-la." }
@@ -312,6 +343,44 @@ class MealDiary(
         }
     }
 
+    private data class RecordedMeal(val snapshot: String, val recordedAt: String)
+
+    private fun records(date: LocalDate): Map<String, RecordedMeal> =
+        db.rawQuery("SELECT category,snapshot,recorded_at FROM meal_consumption WHERE day=?",
+            arrayOf(date.toString())).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(cursor.getString(0), RecordedMeal(cursor.getString(1), cursor.getString(2)))
+                }
+            }
+        }
+
+    /** Short-lived action bound to this exact change. Never undo over a later edit to the day. */
+    internal fun changeConsumption(date: LocalDate, category: String, meal: Meal?): () -> Unit = transaction {
+        require(meal == null || meal.category == category)
+        val previous = records(date)[category]
+        val wasComplete = planner.completed(date)
+        if (meal == null) unmark(date, category) else record(date, meal)
+        val expected = records(date)
+        val complete = planner.completed(date)
+        val undo: () -> Unit = {
+            transaction {
+                require(records(date) == expected && planner.completed(date) == complete &&
+                    existingDay(date).any { it.category == category }) {
+                    "O diário mudou. Confira o registro antes de alterá-lo."
+                }
+                if (previous == null) {
+                    unmark(date, category)
+                } else {
+                    db.execSQL("""INSERT OR REPLACE INTO meal_consumption(day,category,snapshot,recorded_at)
+                        VALUES(?,?,?,?)""", arrayOf(date.toString(), category, previous.snapshot, previous.recordedAt))
+                }
+                planner.complete(date, wasComplete)
+            }
+        }
+        undo
+    }
+
     fun unmark(date: LocalDate, category: String) = transaction {
         if (db.delete("meal_consumption", "day=? AND category=?", arrayOf(date.toString(), category)) > 0) {
             planner.complete(date, false)
@@ -324,7 +393,7 @@ class MealDiary(
     }
 
     fun removeDrink(date: LocalDate) = transaction {
-        val drink = rows(date).firstOrNull { it.category == "drink" }
+        val drink = existingDay(date).firstOrNull { it.category == "drink" }
         require(drink?.pinned != true) { "Desafixe a bebida antes de retirá-la." }
         require(drink?.consumed == null) { "Desmarque a bebida consumida antes de removê-la." }
         db.delete("meal_plan", "day=? AND category='drink'", arrayOf(date.toString()))
@@ -353,27 +422,16 @@ class MealDiary(
      * meals, drinks, or ingredient rows, and without auto-marking as consumed.
      */
     fun adjustIngredientMass(date: LocalDate, category: String, foodId: String, newGrams: Double): Meal = transaction {
-        require(newGrams.isFinite() && newGrams >= 0.0) { "Informe um peso válido." }
         ensureDate(date)
-        val day = rows(date)
+        val day = existingDay(date)
         val current = day.firstOrNull { it.category == category }
         requireNotNull(current) { "Refeição não encontrada para ajuste." }
         require(!current.pinned) { "Desafixe a refeição antes de ajustar a porção." }
-        val idx = current.planned.ingredients.indexOfFirst { it.food.id == foodId }
-        require(idx >= 0) { "Ingrediente não pertence a esta refeição." }
-        val oldGrams = current.planned.ingredients[idx].grams
-        val updatedIngredients = current.planned.ingredients.mapIndexed { i, ing ->
-            if (i == idx) ing.copy(grams = newGrams) else ing
+        val updated = current.planned.adjustIngredientMass(foodId, newGrams) { food, grams ->
+            QuickPortionStore(db).recordUse(food, grams)
         }
-        require(updatedIngredients.any { it.grams > 0.0 }) { "Mantenha ao menos um ingrediente com massa positiva." }
-        val delta = BigDecimal.valueOf(newGrams).subtract(BigDecimal.valueOf(oldGrams))
-        val newYield = BigDecimal.valueOf(current.planned.yieldGrams).add(delta)
-            .max(BigDecimal.ONE)
-            .toDouble()
-        val updated = current.planned.copy(yieldGrams = newYield, ingredients = updatedIngredients)
         validate(updated, day)
         storePlan(date, updated, true)
-        QuickPortionStore(db).recordUse(updatedIngredients[idx].food, newGrams)
         updated
     }
 
@@ -381,7 +439,7 @@ class MealDiary(
     fun scalePlannedServing(date: LocalDate, category: String, newYieldGrams: Double): Meal = transaction {
         require(newYieldGrams.isFinite() && newYieldGrams > 0.0) { "Informe um rendimento positivo." }
         ensureDate(date)
-        val day = rows(date)
+        val day = existingDay(date)
         val current = day.firstOrNull { it.category == category }
         requireNotNull(current) { "Refeição não encontrada para ajuste." }
         require(!current.pinned) { "Desafixe a refeição antes de ajustar a porção." }
@@ -398,11 +456,11 @@ class MealDiary(
      */
     fun repeatMeal(sourceDate: LocalDate, targetDate: LocalDate, category: String): Meal = transaction {
         require(category in categoryNames) { "Categoria inválida." }
-        val sourceRow = rows(sourceDate).firstOrNull { it.category == category }
+        val sourceRow = existingDay(sourceDate).firstOrNull { it.category == category }
         requireNotNull(sourceRow) { "Não há refeição registrada ou planejada na data de origem." }
         val meal = sourceRow.consumed ?: sourceRow.planned
         ensureDate(targetDate)
-        val targetDay = rows(targetDate)
+        val targetDay = existingDay(targetDate)
         val targetRow = targetDay.firstOrNull { it.category == category }
         require(targetRow?.pinned != true) { "Desafixe a refeição antes de repetir." }
         require(allowed(meal, targetDay, false)) { "Esta bebida já faz parte do planejamento." }
@@ -411,27 +469,15 @@ class MealDiary(
         meal
     }
 
-    /** Adds or updates a food ingredient inside an existing meal slot without duplicating rows. */
+    /** Combines portions only when the saved food snapshots match. */
     fun quickAddFoodToSlot(date: LocalDate, category: String, food: Food, grams: Double): Meal = transaction {
         require(grams.isFinite() && grams > 0.0) { "Informe um peso positivo em gramas." }
         ensureDate(date)
-        val day = rows(date)
+        val day = existingDay(date)
         val current = day.firstOrNull { it.category == category }
         requireNotNull(current) { "Escolha uma refeição antes de adicionar o alimento." }
         require(!current.pinned) { "Desafixe a refeição antes de alterar os ingredientes." }
-        val existingIdx = current.planned.ingredients.indexOfFirst { it.food.id == food.id }
-        val updatedIngredients = if (existingIdx >= 0) {
-            current.planned.ingredients.mapIndexed { i, ing ->
-                if (i == existingIdx) {
-                    val sum = BigDecimal.valueOf(ing.grams).add(BigDecimal.valueOf(grams)).toDouble()
-                    ing.copy(grams = sum)
-                } else ing
-            }
-        } else {
-            current.planned.ingredients + Ingredient(food, grams)
-        }
-        val newYield = BigDecimal.valueOf(current.planned.yieldGrams).add(BigDecimal.valueOf(grams)).toDouble()
-        val updated = current.planned.copy(yieldGrams = newYield, ingredients = updatedIngredients)
+        val updated = current.planned.withQuickPortion(food, grams)
         validate(updated, day)
         storePlan(date, updated, true)
         QuickPortionStore(db).recordUse(food, grams)
@@ -443,7 +489,7 @@ class MealDiary(
     fun saveWeekAsTemplate(weekDate: LocalDate, name: String): WeekTemplate = transaction {
         val start = weekStart(weekDate)
         val days = (0..6).associateWith { offset ->
-            rows(start.plusDays(offset.toLong())).map { it.planned }
+            existingDay(start.plusDays(offset.toLong())).map { it.planned }
         }.filterValues { it.isNotEmpty() }
         planner.saveTemplate(name, days)
     }
